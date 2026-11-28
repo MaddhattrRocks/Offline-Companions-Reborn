@@ -80,6 +80,10 @@ public partial class HarvestController
 
 		public int CopperState;   // CU1: 0 = not read yet, 1 = copper, 2 = not
 
+		public bool CuSeenDone;   // CT-B: copper - the parts it can hit were mined first (not saved)
+
+		public bool CuInside;     // CT-C: copper - a trench lap is over and the inside of the pit is lowered to it (not saved)
+
 		public readonly List<OvSpot> Spots = new List<OvSpot>();
 
 		public readonly List<Vector2> Poly = new List<Vector2>();
@@ -816,7 +820,7 @@ public partial class HarvestController
 		_state = HarvestState.Vein;
 		p.Workers[this] = Time.time;
 		p.LastWork = Time.time;
-		if (CompanionsPlugin.LogNormal) LogInfo(OvIsCopper(p) ? $"On the vein \"{p.Name}\" ({p.Rocks.Count} deposit(s), {p.Spots.Count} trench spots mapped) - copper: no trench (CU2)" : $"On the vein \"{p.Name}\" ({p.Rocks.Count} deposit(s), {p.Spots.Count} trench spots, lap {p.Lap}{(p.Done ? ", the trench is done" : "")}) - the trench round it first");
+		if (CompanionsPlugin.LogNormal) LogInfo($"On the vein \"{p.Name}\" ({p.Rocks.Count} deposit(s), {p.Spots.Count} trench spots, lap {p.Lap}{(p.Done ? ", the trench is done" : "")}) - the trench round it first");
 	}
 
 	// C3.2: the thing handed to the Wood / Stone flow is over (gone, or that flow gave up on it): back to the vein
@@ -1281,7 +1285,8 @@ public partial class HarvestController
 
 	private float OvUnder(OvPlan p)
 	{
-		return OvIsSilver(p) ? OvSilverUnder : OvBodyH();
+		// CT-A (John 11-28 18:19Z T3): copper - the spot goes down to the bottom of the ore beside it, not under it
+		return OvIsSilver(p) ? OvSilverUnder : OvIsCopper(p) ? 0f : OvBodyH();
 	}
 
 	// D1/D2: the vein's deposit drops silver ore (by its drops, never its name); looked at once per plan
@@ -2020,6 +2025,10 @@ public partial class HarvestController
 	// C2.7: no open spot is left in this lap
 	private void OvLapEnd(OvPlan p)
 	{
+		if (p.CuInside)
+		{
+			return;   // CT-C: another companion ended this lap already
+		}
 		foreach (OvSpot s in p.Spots)
 		{
 			if (OvOpen(s))
@@ -2061,8 +2070,25 @@ public partial class HarvestController
 			p.Done = true;
 			p.DoneChecked = true;
 			OvSave(p);   // F3
+			if (OvIsCopper(p))
+			{
+				OvCuInsideOn(p);   // CT-C / CT-E: the last inside lap
+			}
 			return;
 		}
+		// CT-C (John 11-28 18:19Z T2, 18:21Z Q3): copper - everyone lowers the inside of the pit to this lap first; the next
+		// lap comes when that is over (CT-E)
+		if (OvIsCopper(p))
+		{
+			OvCuInsideOn(p);
+			return;
+		}
+		OvLapNext(p);
+	}
+
+	// C2.7 / CT-C: the next lap of the trench round (from OvLapEnd; on copper after the inside lap, CT-E)
+	private void OvLapNext(OvPlan p)
+	{
 		p.Lap++;
 		OvSave(p);   // F3
 		int open = 0;
@@ -2333,15 +2359,15 @@ public partial class HarvestController
 		OvClosedRecheck(p);   // I1b
 		OvRampChecks(p);  // H4
 		// I1 (John 11-22 Q4): a "done" from the save is checked against the ground once
-		// CU2 (John 11-25, C6: the ring is mapped, never dug): a copper deposit goes straight to the clearing - no trench, and
-		// the saved "done" is never checked against the ground (that would reopen the trench)
+		// CT-A (John 11-28 18:15Z: "make the NPC build the trench after all", replaces CU2): copper digs the trench like
+		// silver - CT-B: the parts it can hit first; CT-C: while the inside of the pit is lowered to the lap, the clearing
 		bool copper = OvIsCopper(p);
-		if (p.Done && !p.DoneChecked && !copper)
+		if (p.Done && !p.DoneChecked)
 		{
 			p.DoneChecked = true;
 			OvReopenCheck(p, "the saved trench said done");
 		}
-		if (p.Done || copper)
+		if (p.Done || (copper && (!p.CuSeenDone || p.CuInside)))
 		{
 			OvDoneTick();
 			return;
@@ -3513,7 +3539,7 @@ public partial class HarvestController
 		_ovDoneSaid = true;
 		if (OvIsCopper(_vp))
 		{
-			if (CompanionsPlugin.LogNormal) LogInfo($"Copper deposit \"{_vp.Name}\": no trench - mining what it can reach, then the dirt to reach the rest (CU2)");
+			if (CompanionsPlugin.LogNormal) LogInfo($"Copper deposit \"{_vp.Name}\": the parts it can hit first, then the trench and the inside of the pit lap by lap (CT)");
 			return;
 		}
 		int notDug = 0, closed = 0;
@@ -5222,7 +5248,7 @@ public partial class HarvestController
 		{
 			return;
 		}
-		p.PitScanAt = now + (p.Done || OvIsCopper(p) ? OvPitScanAfter : OvPitScanTrench);   // CU2
+		p.PitScanAt = now + (p.Done ? OvPitScanAfter : OvPitScanTrench);   // CT-A: copper as silver
 		p.PitThings.Clear();
 		p.PitModes.Clear();
 		p.PitTypes.Clear();

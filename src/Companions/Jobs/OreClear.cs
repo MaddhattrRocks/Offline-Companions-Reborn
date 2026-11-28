@@ -214,6 +214,9 @@ public partial class HarvestController
 		// P1 step 2: per dirt point (its key), the squares lowered toward it from its nearest deepened trench spot
 		public readonly Dictionary<long, List<OvLowSq>> LowLines = new Dictionary<long, List<OvLowSq>>();
 
+		// CT-D: copper - the inside of the pit, square by square, for the lap that just ended
+		public readonly List<OvLowSq> CuSq = new List<OvLowSq>();
+
 		public bool Done;
 
 		public bool Stopped;
@@ -899,9 +902,13 @@ public partial class HarvestController
 		}
 		// CU3 (John 11-25, C5: "Mine what they can see, then clear dirt to reach whatever else they can"): copper first
 		// mines a part it can hit from the ground
-		if (OvIsCopper(_vp) && OvCuSeen(c))
+		if (OvIsCopper(_vp))
 		{
-			return true;
+			if (OvCuSeen(c))
+			{
+				return true;
+			}
+			return OvCuLapTick(c);   // CT-B / CT-D / CT-E (replaces copper's dig stage)
 		}
 		if (c.Dirt.Count > 0 || OvLowLeft(c))
 		{
@@ -4828,6 +4835,242 @@ public partial class HarvestController
 			return true;
 		}
 		return false;
+	}
+
+	// ---------- CT (John 11-28 18:15Z-18:21Z): copper - the trench lap by lap, the inside of the pit after each lap ----------
+	private const float OvCuNextTo = 1.0f;   // CT-D (NEW): a square within 1 m of a trench spot is dug from that spot
+
+	// CT-B / CT-E: OvCuSeen found no part it can hit - the first time, the trench starts (CT-B); on an inside lap, the next
+	// square (CT-D); its end: the next lap, or the vein is done (CT-E)
+	private bool OvCuLapTick(OvClear c)
+	{
+		OvPlan p = _vp;
+		// (asked) the step changes for everyone - not while another companion is still on a part's round
+		if ((!p.CuSeenDone || p.CuInside) && OvCuOtherOnPart(c))
+		{
+			if (!p.CuInside || !OvCuSquarePick(c, out _))
+			{
+				OvStandBy("another companion is still mining a part (CT)");
+			}
+			return true;
+		}
+		if (!p.CuSeenDone)
+		{
+			p.CuSeenDone = true;
+			if (CompanionsPlugin.LogNormal) LogInfo($"Copper deposit \"{p.Name}\": no part it can hit is left - the trench, lap {p.Lap} (CT-B)");
+			return true;
+		}
+		if (p.CuInside)
+		{
+			if (OvCuSquarePick(c, out bool others))
+			{
+				return true;
+			}
+			if (others)
+			{
+				OvStandBy("another companion is lowering the inside of the pit (CT-D)");
+				return true;
+			}
+			p.CuInside = false;
+			int done = 0, failed = 0;
+			foreach (OvLowSq sq in c.CuSq)
+			{
+				if (sq.Done)
+				{
+					done++;
+				}
+				else
+				{
+					failed++;
+				}
+			}
+			if (CompanionsPlugin.LogNormal) LogInfo($"The inside of the pit of \"{p.Name}\" for lap {p.Lap} is over: {done} square(s) down to the lap, {failed} not (CT-E)");
+			c.CuSq.Clear();
+			if (!p.Done)
+			{
+				OvLapNext(p);
+				return true;
+			}
+		}
+		if (!p.Done)
+		{
+			return true;   // the trench lap goes on (OvTick)
+		}
+		// CT-E (T3): the trench is done and its last inside lap is over - parts under the floor are left
+		c.Done = true;
+		OvClearSay(c);
+		return false;
+	}
+
+	// CT: another companion is on a part's round (either of its two places)
+	private bool OvCuOtherOnPart(OvClear c)
+	{
+		foreach (OvPart part in c.Parts)
+		{
+			if (OvPartSlotBusy(part, 1) || OvPartSlotBusy(part, 2))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// CT-C: an inside lap begins - the squares (CT-D)
+	private void OvCuInsideOn(OvPlan p)
+	{
+		p.CuInside = true;
+		OvCuSquares(s_ovClear.TryGetValue(p, out OvClear c) ? c : OvC(), p);
+	}
+
+	// CT-D (T2, Q1, Q2): the inside of the ring on a 0.5 m grid - not the trench spots, not where the map shows the vein's ore
+	// above the ground (no dig under the ore), the tomb (can't be damaged) or a built piece, nor where it would swim at the
+	// goal. Goal: the ground at the nearest open trench spot now (never under the game's 8 m limit). A square within 1 m of
+	// a spot is dug from that spot; any other from its lowered neighbour nearest the trench, once that is done.
+	private void OvCuSquares(OvClear c, OvPlan p)
+	{
+		c.CuSq.Clear();
+		List<OvSpot> open = p.Spots.FindAll((OvSpot s) => !s.Closed);
+		if (open.Count == 0)
+		{
+			return;
+		}
+		OvMap m = p.Map;
+		Dictionary<long, OvLowSq> at = new Dictionary<long, OvLowSq>();
+		Dictionary<OvLowSq, float> dist = new Dictionary<OvLowSq, float>();
+		Dictionary<OvLowSq, OvSpot> near = new Dictionary<OvLowSq, OvSpot>();
+		int ore = 0, fixedOrBuilt = 0, swim = 0, cut = 0;
+		for (float x = Mathf.Floor((p.PitX0 - 1f) / OvDirtGrid) * OvDirtGrid; x <= p.PitX1 + 1f; x += OvDirtGrid)
+		{
+			for (float z = Mathf.Floor((p.PitZ0 - 1f) / OvDirtGrid) * OvDirtGrid; z <= p.PitZ1 + 1f; z += OvDirtGrid)
+			{
+				Vector3 pt = new Vector3(x, 0f, z);
+				if (!OvInPitPt(pt) || (p.Poly.Count >= 3 && !OvInside(p.Poly, new Vector2(x, z))))
+				{
+					continue;
+				}
+				OvSpot ns = null;
+				float nd = float.MaxValue;
+				foreach (OvSpot s in open)
+				{
+					float d = Flat(s.P, pt);
+					if (d < nd)
+					{
+						nd = d;
+						ns = s;
+					}
+				}
+				if (nd <= OvDirtGrid)
+				{
+					continue;   // the trench spot itself
+				}
+				int mi = m != null && m.Built ? OvMapIndex(m, pt) : -1;
+				if (mi >= 0 && m.Over[mi] == MkOre)
+				{
+					ore++;
+					continue;
+				}
+				if (mi >= 0 && (m.Over[mi] == MkFixed || m.Over[mi] == MkBuilt))
+				{
+					fixedOrBuilt++;
+					continue;
+				}
+				float goal = Mathf.Max(OvFloor(pt), GroundAt(ns.P));
+				if (_character != null && MHR_Water.WouldSwim(_character, new Vector3(x, goal, z)))
+				{
+					swim++;
+					continue;
+				}
+				pt.y = GroundAt(pt);
+				OvLowSq sq = new OvLowSq { P = pt, Goal = goal };
+				sq.Done = pt.y <= goal + OvDigGain;
+				at[OvCuKey(x, z)] = sq;
+				dist[sq] = nd;
+				near[sq] = ns;
+			}
+		}
+		List<OvLowSq> all = new List<OvLowSq>(dist.Keys);
+		all.Sort((OvLowSq a, OvLowSq b) => dist[a].CompareTo(dist[b]));
+		foreach (OvLowSq sq in all)
+		{
+			if (dist[sq] <= OvCuNextTo)
+			{
+				OvSpot s = near[sq];
+				sq.From = new Vector3(s.P.x, GroundAt(s.P), s.P.z);
+				c.CuSq.Add(sq);
+				continue;
+			}
+			OvLowSq prev = null;
+			float pd = dist[sq];
+			for (int dx = -1; dx <= 1; dx++)
+			{
+				for (int dz = -1; dz <= 1; dz++)
+				{
+					if ((dx != 0 || dz != 0) && at.TryGetValue(OvCuKey(sq.P.x + dx * OvDirtGrid, sq.P.z + dz * OvDirtGrid), out OvLowSq q) && dist[q] < pd && (prev == null || dist[q] < dist[prev]) && (q.Prev != null || dist[q] <= OvCuNextTo))
+					{
+						prev = q;
+					}
+				}
+			}
+			if (prev == null)
+			{
+				cut++;
+				at.Remove(OvCuKey(sq.P.x, sq.P.z));
+				continue;   // no lowered way to it from the trench
+			}
+			sq.Prev = prev;
+			sq.From = prev.P;
+			c.CuSq.Add(sq);
+		}
+		if (CompanionsPlugin.LogNormal) LogInfo($"The inside of the pit of \"{p.Name}\" for lap {p.Lap}: {c.CuSq.Count} square(s) of 0.5 m, each down to the floor at its nearest trench spot, from the trench inward; left out: {ore} under the ore, {fixedOrBuilt} on the tomb or a built piece, {swim} in water it would swim in, {cut} with no lowered way from the trench (CT-D)");
+	}
+
+	// CT-D: a square's key on the 0.5 m grid
+	private static long OvCuKey(float x, float z)
+	{
+		long ix = Mathf.RoundToInt(x / OvDirtGrid), iz = Mathf.RoundToInt(z / OvDirtGrid);
+		return (ix << 32) ^ (iz & 0xffffffffL);
+	}
+
+	// CT-D: the nearest square no one else has whose neighbour toward the trench is done
+	private bool OvCuSquarePick(OvClear c, out bool others)
+	{
+		others = false;
+		Vector3 me = base.transform.position;
+		OvLowSq best = null;
+		float bd = float.MaxValue;
+		foreach (OvLowSq sq in c.CuSq)
+		{
+			if (sq.Done || sq.Failed || (sq.Prev != null && !sq.Prev.Done))
+			{
+				continue;
+			}
+			if (sq.Holder != null && sq.Holder != this && sq.Holder.isActiveAndEnabled && sq.Holder._lwSq == sq)
+			{
+				others = true;
+				continue;
+			}
+			if (GroundAt(sq.P) <= sq.Goal + OvDigGain)
+			{
+				sq.Done = true;
+				continue;
+			}
+			float d = Flat(me, sq.From);
+			if (d < bd)
+			{
+				bd = d;
+				best = sq;
+			}
+		}
+		if (best == null)
+		{
+			return false;
+		}
+		best.Holder = this;
+		_lwSq = best;
+		_lwOn = false;
+		_moveTimer = 0f;
+		if (CompanionsPlugin.LogDetailed) Log($"Lowering the inside square at {MHR_Mover.Fmt(best.P)} to {best.Goal:F2} from {MHR_Mover.Fmt(best.From)} (CT-D)");
+		return true;
 	}
 
 	private void OvLwOff()
