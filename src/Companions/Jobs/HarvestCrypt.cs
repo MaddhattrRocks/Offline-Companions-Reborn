@@ -46,6 +46,8 @@ public partial class HarvestController
 
 	private readonly HashSet<int> _crIgnoredSaid = new HashSet<int>();
 
+	private bool _crWaitSaid;   // CR4: the "waiting" line said for this wait
+
 	// CR1: can this enemy walk to the companion (the game's pathfinder, a full route)?
 	private bool CrEnemyReaches(Character c)
 	{
@@ -176,9 +178,15 @@ public partial class HarvestController
 	// is anything of the pile left at its place (a cracked pile carries on as the rock there)?
 	private static bool CrPileLeftAt(GameObject pile, Vector3 at)
 	{
+		return CrLiveAt(pile, at) != null;
+	}
+
+	// the pile, or what carries on at its place (a cracked pile carries on as the rock there); null = nothing left
+	private static GameObject CrLiveAt(GameObject pile, Vector3 at)
+	{
 		if (pile != null && pile.activeInHierarchy)
 		{
-			return true;
+			return pile;
 		}
 		foreach (Collider c in Physics.OverlapSphere(at, 1f, -1, QueryTriggerInteraction.Ignore))
 		{
@@ -189,15 +197,16 @@ public partial class HarvestController
 			Component rock = (Component)c.GetComponentInParent<MineRock5>() ?? (Component)c.GetComponentInParent<MineRock>() ?? c.GetComponentInParent<Destructible>();
 			if (rock != null && rock.gameObject.activeInHierarchy && Vector3.Distance(rock.transform.position, at) <= 0.5f)
 			{
-				return true;
+				return rock.gameObject;
 			}
 		}
-		return false;
+		return null;
 	}
 
 	// CR2: the pile to take from the scan's candidates (null = the scan's own nearest pick stands)
-	private GameObject CrPick(List<GameObject> cands)
+	private GameObject CrPick(List<GameObject> cands, out bool wait)
 	{
+		wait = false;
 		DungeonGenerator dg = CrDungeon();
 		if (dg == null)
 		{
@@ -310,6 +319,43 @@ public partial class HarvestController
 			CrSay(rt, pick.Pile, $"Crypt: room \"{rt.Room.name}\", the left-most pile at {MHR_Mover.Fmt(pick.Pile.transform.position)} (CR2)");
 			return pick.Pile;
 		}
+		// CR4 (John 11-28 23:23Z: "we should work on one at a time if there is another room beyond. Otherwise it will be
+		// hard to tell what rooms have been cleared"): while another companion has a step-2 pile with a room past it
+		// (still there), the others take only a doorway pile with no room past it - else they wait (pick nothing: the
+		// normal idle; fighting stays as it is, John 23:24Z)
+		CrNext held = null;
+		foreach (CrNext n in rt.Pending)
+		{
+			GameObject live = n.Room != rt.Room ? CrLiveAt(n.Pile, n.At) : null;
+			if (live != null)
+			{
+				int id = live.GetInstanceID();
+				if (id != _claimedTargetId && s_claimedTargets.Contains(id))
+				{
+					held = n;
+					break;
+				}
+			}
+		}
+		if (held != null)
+		{
+			doorPiles.RemoveAll(c => c.Room != rt.Room);
+			pick = CrFirstReach(doorPiles);
+			if (pick != null)
+			{
+				_crWaitSaid = false;
+				CrSay(rt, pick.Pile, $"Crypt: room \"{rt.Room.name}\", a doorway pile with no room past it at {MHR_Mover.Fmt(pick.Pile.transform.position)} (CR4)");
+				return pick.Pile;
+			}
+			wait = true;
+			if (!_crWaitSaid && CompanionsPlugin.LogNormal)
+			{
+				LogInfo($"Crypt: waiting - another companion is opening the way into \"{held.Room.name}\" (CR4)");
+			}
+			_crWaitSaid = true;
+			return null;
+		}
+		_crWaitSaid = false;
 		pick = CrFirstReach(doorPiles) ?? CrFirstReach(nextPiles);
 		if (pick != null)
 		{

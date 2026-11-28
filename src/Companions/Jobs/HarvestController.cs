@@ -3348,8 +3348,13 @@ public partial class HarvestController : MonoBehaviour
 		}
 		if (crCands != null && crCands.Count > 0)
 		{
-			GameObject cr = CrPick(crCands);
-			if (cr != null)
+			GameObject cr = CrPick(crCands, out bool crWait);
+			if (crWait)
+			{
+				// CR4: another companion is opening the way into the next room - pick nothing (the normal idle)
+				gameObject = null;
+			}
+			else if (cr != null)
 			{
 				gameObject = cr;
 				num2 = Vector3.Distance(base.transform.position, cr.transform.position);
