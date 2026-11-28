@@ -8,7 +8,7 @@ namespace Companions;
 // always left we are unlikely to get lost."
 //  - One route per dungeon, shared by every companion in it: the current room, the point they came in at and the way
 //    they faced coming in. Start: the room the entrance door is in, from the door, facing into that room.
-//  - 1: the current room's own piles, the left-most first (the biggest turn to the left from the way they came in,
+//  - (CR3 below: piles measured by their nearest point, reachable only) 1: the current room's own piles, the left-most first (the biggest turn to the left from the way they came in,
 //    measured from where they came in). 2: then the current room's doorway piles (within 2 m of one of its doorways) and
 //    the piles in the rooms next to it (a doorway within 1 m of one of its own), left-most first.
 //  - A pile from 2 is broken (nothing of it left at its place - a cracked pile carries on as the rock at the same spot):
@@ -126,29 +126,6 @@ public partial class HarvestController
 		a.y = 0f;
 		b.y = 0f;
 		return Vector3.Distance(a, b);
-	}
-
-	// the current room's doorway nearest p (false = none within CrDoorNear)
-	private static bool CrDoorOf(Room r, Vector3 p, out Vector3 door)
-	{
-		door = Vector3.zero;
-		float bd = CrDoorNear;
-		bool any = false;
-		foreach (RoomConnection rc in r.GetConnections())
-		{
-			if (rc == null)
-			{
-				continue;
-			}
-			float d = CrFlat(rc.transform.position, p);
-			if (d <= bd)
-			{
-				bd = d;
-				door = rc.transform.position;
-				any = true;
-			}
-		}
-		return any;
 	}
 
 	// the rooms next to r: a doorway within CrJoinNear of one of r's; door = r's doorway to it
@@ -270,31 +247,15 @@ public partial class HarvestController
 			s_crRoutes.Remove(key);
 			return null;
 		}
-		GameObject best = null;
-		float bestLeft = float.MinValue;
-		// 1: the current room's own piles
-		foreach (GameObject g in cands)
-		{
-			if (g == null || !CrInRoom(rt.Room, g.transform.position) || CrDoorOf(rt.Room, g.transform.position, out _))
-			{
-				continue;
-			}
-			float l = CrLeft(rt.In, rt.Face, g.transform.position);
-			if (l > bestLeft)
-			{
-				bestLeft = l;
-				best = g;
-			}
-		}
-		if (best != null)
-		{
-			CrSay(rt, best, $"Crypt: room \"{rt.Room.name}\", the left-most pile at {MHR_Mover.Fmt(best.transform.position)} (CR2)");
-			return best;
-		}
-		// 2: its doorway piles and the piles in the rooms next to it
+		// CR3 (John 11-28 23:17Z: "most of the piles are between rooms and so partly in one and another"): each pile is
+		// measured by its nearest point. P1: a doorway pile = its nearest point within CrDoorNear (flat) of one of the
+		// room's doorways, in the room's box or not; a room pile = its nearest point in the box and not a doorway pile.
+		// P2: room piles, then the room's doorway piles, then the next rooms' piles - each group left-most first, the
+		// first one it can walk to (MHR_Mover.Reachable, CrFirstReach) taken; one it can't reach is only skipped this pick.
 		List<KeyValuePair<Room, Vector3>> next = CrNextRooms(rt.Room, rooms);
-		Room bestRoom = null;
-		Vector3 bestDoor = Vector3.zero;
+		List<CrCand> roomPiles = new List<CrCand>();
+		List<CrCand> doorPiles = new List<CrCand>();
+		List<CrCand> nextPiles = new List<CrCand>();
 		foreach (GameObject g in cands)
 		{
 			if (g == null)
@@ -302,48 +263,57 @@ public partial class HarvestController
 				continue;
 			}
 			Vector3 gp = g.transform.position;
-			Room into = null;
-			Vector3 door = Vector3.zero;
-			if (CrInRoom(rt.Room, gp) && CrDoorOf(rt.Room, gp, out door))
+			CrCand c = new CrCand { Pile = g, Left = CrLeft(rt.In, rt.Face, gp) };
+			if (CrDoorOfPile(rt.Room, g, out Vector3 door))
 			{
 				// a doorway pile: the room past that doorway (none known = it stays in this room)
 				foreach (KeyValuePair<Room, Vector3> kv in next)
 				{
 					if (Vector3.Distance(kv.Value, door) <= CrJoinNear)
 					{
-						into = kv.Key;
+						c.Room = kv.Key;
 						break;
 					}
 				}
-				into = into ?? rt.Room;
+				c.Room = c.Room ?? rt.Room;
+				c.Door = door;
+				c.What = "doorway";
+				doorPiles.Add(c);
+			}
+			else if (CrInRoom(rt.Room, NearestOfVein(g, rt.Room.transform.position)))
+			{
+				c.What = "room";
+				roomPiles.Add(c);
 			}
 			else
 			{
 				foreach (KeyValuePair<Room, Vector3> kv in next)
 				{
-					if (CrInRoom(kv.Key, gp))
+					if (CrInRoom(kv.Key, NearestOfVein(g, kv.Key.transform.position)))
 					{
-						into = kv.Key;
-						door = kv.Value;
+						c.Room = kv.Key;
+						c.Door = kv.Value;
+						c.What = "next room \"" + kv.Key.name + "\"";
+						nextPiles.Add(c);
 						break;
 					}
 				}
 			}
-			if (into == null)
+			if (c.What == null && CompanionsPlugin.LogDetailed)
 			{
-				continue;
-			}
-			float l = CrLeft(rt.In, rt.Face, gp);
-			if (l > bestLeft)
-			{
-				bestLeft = l;
-				best = g;
-				bestRoom = into;
-				bestDoor = door;
+				Log($"  Crypt pick: pile at {MHR_Mover.Fmt(gp)} - not in this room, its doorways or the rooms next to it (CR3)");
 			}
 		}
-		if (best != null)
+		CrCand pick = CrFirstReach(roomPiles);
+		if (pick != null)
 		{
+			CrSay(rt, pick.Pile, $"Crypt: room \"{rt.Room.name}\", the left-most pile at {MHR_Mover.Fmt(pick.Pile.transform.position)} (CR2)");
+			return pick.Pile;
+		}
+		pick = CrFirstReach(doorPiles) ?? CrFirstReach(nextPiles);
+		if (pick != null)
+		{
+			GameObject best = pick.Pile;
 			bool known = false;
 			foreach (CrNext n in rt.Pending)
 			{
@@ -355,9 +325,9 @@ public partial class HarvestController
 			}
 			if (!known)
 			{
-				rt.Pending.Add(new CrNext { Pile = best, At = best.transform.position, Room = bestRoom, In = bestDoor, Face = bestDoor - rt.Room.transform.position });
+				rt.Pending.Add(new CrNext { Pile = best, At = best.transform.position, Room = pick.Room, In = pick.Door, Face = pick.Door - rt.Room.transform.position });
 			}
-			CrSay(rt, best, $"Crypt: room \"{rt.Room.name}\" is clear - the left-most pile on into \"{bestRoom.name}\" at {MHR_Mover.Fmt(best.transform.position)} (CR2)");
+			CrSay(rt, best, $"Crypt: room \"{rt.Room.name}\" is clear - the left-most {pick.What} pile on into \"{pick.Room.name}\" at {MHR_Mover.Fmt(best.transform.position)} (CR2)");
 			return best;
 		}
 		// nothing in 1 or 2: the nearest (the scan's pick); the route moves to its room
@@ -389,6 +359,58 @@ public partial class HarvestController
 			}
 		}
 		return near;
+	}
+
+	private sealed class CrCand
+	{
+		public GameObject Pile;
+		public float Left;
+		public Room Room;
+		public Vector3 Door;
+		public string What;
+	}
+
+	private const float CrReachNear = 2f;   // CR3 (NEW): the route has to end this close to the pile's nearest point (pickaxe reach 1.8 m rounded up)
+
+	// CR3 P1: the current room's doorway nearest the pile, measured from the pile's nearest point to each doorway (flat)
+	private bool CrDoorOfPile(Room r, GameObject g, out Vector3 door)
+	{
+		door = Vector3.zero;
+		float bd = CrDoorNear;
+		bool any = false;
+		foreach (RoomConnection rc in r.GetConnections())
+		{
+			if (rc == null)
+			{
+				continue;
+			}
+			Vector3 dp = rc.transform.position;
+			float d = CrFlat(NearestOfVein(g, dp), dp);
+			if (d <= bd)
+			{
+				bd = d;
+				door = dp;
+				any = true;
+			}
+		}
+		return any;
+	}
+
+	// CR3 P2: the left-most pile of the group it can walk to (checked in left order, stops at the first)
+	private CrCand CrFirstReach(List<CrCand> group)
+	{
+		group.Sort((x, y) => y.Left.CompareTo(x.Left));
+		foreach (CrCand c in group)
+		{
+			Vector3 np = NearestOfVein(c.Pile, base.transform.position);
+			bool ok = MHR_Mover.Reachable(base.transform.position, np, CrReachNear);
+			if (CompanionsPlugin.LogDetailed) Log($"  Crypt pick: {c.What} pile at {MHR_Mover.Fmt(c.Pile.transform.position)} (left {c.Left:F0} deg) - {(ok ? "can walk to it" : "can't walk to it, skipped for now")} (CR3)");
+			if (ok)
+			{
+				return c;
+			}
+		}
+		return null;
 	}
 
 	private void CrSay(CrRoute rt, GameObject g, string msg)

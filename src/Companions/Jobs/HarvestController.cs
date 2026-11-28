@@ -1658,7 +1658,9 @@ public partial class HarvestController : MonoBehaviour
 		{
 			// 1.5.98 (G6): a tree gets the same one retry as a log (every job); a tree has no stand points to pick from, so
 			// it walks in closer (the re-approach) where a log tries another side
-			if ((_targetType == "TreeLog" || _targetType == "TreeBase") && !_triedOtherSide)
+			// CR3 P3 (John 11-28 23:17Z): a rock (a muck pile, a cracked pile, a rock, a vein part) gets the same one retry -
+			// it walks in again and the rock picks its nearest live part again (the re-pick above clears the part)
+			if ((_targetType == "TreeLog" || _targetType == "TreeBase" || IsRockLikeTarget()) && !_triedOtherSide)
 			{
 				_triedOtherSide = true;
 				if (_targetType == "TreeLog")
@@ -1666,8 +1668,12 @@ public partial class HarvestController : MonoBehaviour
 					_logBadPoints.Add(_logPoint);
 					_logPointAt = -10f;
 				}
+				if (_targetType == "MineRock5")
+				{
+					_rock5CurrentSegment = null;
+				}
 				_noDamageSwings = 0;
-				if (CompanionsPlugin.LogNormal) LogInfo("Its swings aren't reaching \"" + _target.name + "\" (something in the way) - " + (_targetType == "TreeLog" ? "trying another side" : "trying again from closer"));
+				if (CompanionsPlugin.LogNormal) LogInfo("Its swings aren't reaching \"" + _target.name + "\" (something in the way) - " + (_targetType == "TreeLog" ? "trying another side" : "trying again from closer") + (IsRockLikeTarget() ? " (CR3)" : ""));
 				_reapproach = true;
 				_attackFaceLocked = false;
 				_moveTimer = 0f;
