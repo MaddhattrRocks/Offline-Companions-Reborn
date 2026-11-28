@@ -725,6 +725,12 @@ public partial class HarvestController : MonoBehaviour
 		// 1.5.98 (C6): getting out of its trench before it lets go of a vein - also after a job change - unless in a fight
 		if (_ovOut && !(_ai != null && _ai.IsInCombat))
 		{
+			// O1 (John 11-28 21:43Z): over the weight line while getting out (any reason) - its stone, wood and core wood
+			// tossed first (the vein's toss), then the way out goes on
+			if (GetCurrentWeight() >= OverweightThreshold && (_humanoid == null || !_humanoid.InAttack()) && MHR_GatherRules.TossOnVein(this))
+			{
+				return;
+			}
 			OvOutTick();
 			return;
 		}
@@ -2968,7 +2974,7 @@ public partial class HarvestController : MonoBehaviour
 			return;
 		}
 		ItemDrop component = dropGO.GetComponent<ItemDrop>();
-		if (component != null && OverCapWith(component))
+		if (component != null && (OverCapWith(component) || OvOutSkipDrop(component)))   // O2
 		{
 			return;
 		}
@@ -3026,7 +3032,7 @@ public partial class HarvestController : MonoBehaviour
 			{
 				continue;
 			}
-			if (!MHR_GatherRules.WantDrop(this, component))
+			if (!MHR_GatherRules.WantDrop(this, component) || OvOutSkipDrop(component))   // O2
 			{
 				_scanUnwanted++;
 				continue;

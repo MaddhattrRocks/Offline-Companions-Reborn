@@ -306,6 +306,14 @@ public partial class HarvestController
 			OvLeave("taking its ore to \"" + c.m_name + "\" in the pit");
 			return;
 		}
+		bool was = _ovOut;
 		OvLeaveOut(c.transform.position, "taking its ore to \"" + c.m_name + "\"");
+		_ovOutChest = !was && _ovOut;   // O2 (John 11-28 21:43Z): no stone, wood or core wood picked up on the way out
+	}
+
+	// O2: a drop the chest trip's climb-out leaves where it is
+	private bool OvOutSkipDrop(ItemDrop d)
+	{
+		return _ovOut && _ovOutChest && d != null && MHR_GatherRules.PileItem(MHR_GatherRules.DropName(d));
 	}
 }

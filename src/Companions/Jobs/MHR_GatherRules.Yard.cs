@@ -37,6 +37,9 @@ namespace Companions
         static readonly string[] s_pileItems = { "Stone", "Wood", "RoundLog" };   // W1 (John 11-28 19:23Z): core wood too
         static readonly Dictionary<string, KeyValuePair<GameObject, int>> s_pilePiece = new Dictionary<string, KeyValuePair<GameObject, int>>();
 
+        // O2: stone, wood or core wood (the toss / pile list)
+        internal static bool PileItem(string name) { return name != null && System.Array.IndexOf(s_pileItems, name) >= 0; }
+
         static string PilePrefab(string item) { return item == "Wood" ? "wood_stack" : item == "RoundLog" ? "wood_core_stack" : "stone_pile"; }
         static string PileWord(string item) { return item == "Wood" ? "wood" : item == "RoundLog" ? "core wood" : "stone"; }
 

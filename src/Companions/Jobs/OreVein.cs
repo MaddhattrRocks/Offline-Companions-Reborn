@@ -316,6 +316,7 @@ public partial class HarvestController
 	private bool _ovOut;
 
 	private string _ovOutWhy;
+	private bool _ovOutChest;   // O2: this climb-out is a chest trip's (no stone, wood or core wood picked up on it)
 
 	// stuck in its trench: it waits for you (set a job, or move it 5 m)
 	private bool _stuckInHole;
@@ -920,6 +921,7 @@ public partial class HarvestController
 			_vp.ExitBy = null;
 		}
 		_ovOut = false;
+		_ovOutChest = false;   // O2
 		if (_vp != null)
 		{
 			_vp.Workers.Remove(this);
@@ -1096,6 +1098,7 @@ public partial class HarvestController
 			_ovHandSpot = null;
 			_ovHandMode = 0;
 			_ovOut = true;
+			_ovOutChest = false;   // O2: set by the chest trip only
 			_ovOutWhy = why;
 			_ai?.SetFollowTarget(null);
 			if (CompanionsPlugin.LogNormal) LogInfo($"Leaving the vein ({why}) - out of the trench first, toward {MHR_Mover.Fmt(goal)}");
@@ -1111,6 +1114,7 @@ public partial class HarvestController
 		_stuckInHole = false;
 		_ovBack = null;   // F1: the job changed - no way back to the pit
 		_ovBackRock = null;   // G3
+		_ovOutChest = false;   // O2: the job changed
 		if (_vFor == null || _ovOut)
 		{
 			return;
@@ -1126,6 +1130,7 @@ public partial class HarvestController
 			_ovHandSpot = null;
 			_ovHandMode = 0;
 			_ovOut = true;
+			_ovOutChest = false;   // O2: set by the chest trip only
 			_ovOutWhy = "the job changed";
 			if (CompanionsPlugin.LogNormal) LogInfo($"The job changed while it's in the trench - getting out first, toward {MHR_Mover.Fmt(goal)}");
 			OvGetOut(goal, "the job changed", dest);
