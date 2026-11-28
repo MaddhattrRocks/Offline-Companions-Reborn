@@ -29,6 +29,7 @@ public partial class HarvestController
 		public Vector3 Face;
 		public readonly List<CrNext> Pending = new List<CrNext>();
 		public readonly HashSet<int> Said = new HashSet<int>();
+		public readonly HashSet<Room> Cleared = new HashSet<Room>();   // CR5: rooms with no body / muck piles left
 	}
 
 	private sealed class CrNext
@@ -243,6 +244,10 @@ public partial class HarvestController
 		{
 			if (!CrPileLeftAt(n.Pile, n.At))
 			{
+				if (rt.Room != null)
+				{
+					rt.Cleared.Add(rt.Room);
+				}
 				rt.Room = n.Room;
 				rt.In = n.In;
 				rt.Face = n.Face;
@@ -262,6 +267,7 @@ public partial class HarvestController
 		// P2: room piles, then the room's doorway piles, then the next rooms' piles - each group left-most first, the
 		// first one it can walk to (MHR_Mover.Reachable, CrFirstReach) taken; one it can't reach is only skipped this pick.
 		List<KeyValuePair<Room, Vector3>> next = CrNextRooms(rt.Room, rooms);
+		List<CrCand> bodyPiles = new List<CrCand>();   // CR5 B1: the room's body piles (in it or its doorways)
 		List<CrCand> roomPiles = new List<CrCand>();
 		List<CrCand> doorPiles = new List<CrCand>();
 		List<CrCand> nextPiles = new List<CrCand>();
@@ -287,12 +293,20 @@ public partial class HarvestController
 				c.Room = c.Room ?? rt.Room;
 				c.Door = door;
 				c.What = "doorway";
-				doorPiles.Add(c);
+				if (_crBodyIds.Contains(g.GetInstanceID()))
+				{
+					c.What = "body";
+					bodyPiles.Add(c);
+				}
+				else
+				{
+					doorPiles.Add(c);
+				}
 			}
 			else if (CrInRoom(rt.Room, NearestOfVein(g, rt.Room.transform.position)))
 			{
-				c.What = "room";
-				roomPiles.Add(c);
+				c.What = _crBodyIds.Contains(g.GetInstanceID()) ? "body" : "room";
+				(c.What == "body" ? bodyPiles : roomPiles).Add(c);
 			}
 			else
 			{
@@ -313,11 +327,30 @@ public partial class HarvestController
 				Log($"  Crypt pick: pile at {MHR_Mover.Fmt(gp)} - not in this room, its doorways or the rooms next to it (CR3)");
 			}
 		}
-		CrCand pick = CrFirstReach(roomPiles);
+		// CR5 B1 (John 11-28 23:34Z: "Kill the enemies, then the body piles, then work on that rooms muck piles"): the
+		// enemies are the fights and the gate before this pick; then the body piles, then the room's muck piles
+		CrCand pick = CrFirstReach(bodyPiles);
+		if (pick != null)
+		{
+			CrSay(rt, pick.Pile, $"Crypt: room \"{rt.Room.name}\", the left-most body pile at {MHR_Mover.Fmt(pick.Pile.transform.position)} (CR5)");
+			return pick.Pile;
+		}
+		pick = CrFirstReach(roomPiles);
 		if (pick != null)
 		{
 			CrSay(rt, pick.Pile, $"Crypt: room \"{rt.Room.name}\", the left-most pile at {MHR_Mover.Fmt(pick.Pile.transform.position)} (CR2)");
 			return pick.Pile;
+		}
+		// CR5 B2/B3 (John 23:34Z: "Once a room has been cleared"): no body or muck piles left in the room - it is cleared;
+		// the loot in the cleared rooms (chests, pick-up items), nearest first, before the way into the next room
+		if (bodyPiles.Count == 0 && roomPiles.Count == 0)
+		{
+			rt.Cleared.Add(rt.Room);
+		}
+		if (CrStartLoot(rt, rooms))
+		{
+			wait = true;
+			return null;
 		}
 		// CR4 (John 11-28 23:23Z: "we should work on one at a time if there is another room beyond. Otherwise it will be
 		// hard to tell what rooms have been cleared"): while another companion has a step-2 pile with a room past it
@@ -397,6 +430,7 @@ public partial class HarvestController
 			Room r = CrRoomAt(rooms, near.transform.position);
 			if (r != null && r != rt.Room)
 			{
+				rt.Cleared.Add(rt.Room);
 				rt.Room = r;
 				rt.In = base.transform.position;
 				rt.Face = near.transform.position - base.transform.position;

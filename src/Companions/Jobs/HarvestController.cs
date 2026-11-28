@@ -760,6 +760,11 @@ public partial class HarvestController : MonoBehaviour
 		{
 			return;
 		}
+		// CR5 B2/B3: looting a chest or picking up an item in a cleared crypt room (after the fights and the gate above)
+		if (mode == 3 && CrLootTick())
+		{
+			return;
+		}
 		// 1.5.97 (test review A2): left a vein with no working pickaxe - one in the bag again sends it straight back
 		NoToolTick(mode);
 		// 1.5.98 DD8: a trip to repair its pickaxe (MHR_ToolKeeper) - the vein work stops for it
@@ -1122,7 +1127,7 @@ public partial class HarvestController : MonoBehaviour
 		if (gameObject == null)
 		{
 			if (CompanionsPlugin.LogNormal) LogInfo("Scan found 0 valid targets — staying idle");
-			if (!_goingBack && !Following && !_isDirectedHarvest && _hasAnchor && Vector3.Distance(base.transform.position, _anchor) > 8f)
+			if (!_goingBack && !Following && !_isDirectedHarvest && _hasAnchor && _crLoot == null && Vector3.Distance(base.transform.position, _anchor) > 8f)
 			{
 				if (CompanionsPlugin.LogNormal) LogInfo("Nothing left nearby - walking back to the middle of the work area");
 				_goingBack = true;
@@ -2603,8 +2608,36 @@ public partial class HarvestController : MonoBehaviour
 			float num = float.MaxValue;
 			// 1.5.95: digging (Ore job, outdoors) - the nearest part, buried or not; it digs to it like a player
 			bool dig = DigMode();
+			// CR5 A1 (John 11-28 23:34Z): in a dungeon only the parts whose middle is at or above its feet (a part under the
+			// crypt floor can't be hit - the swing meets the floor); none above it = the nearest part as before
+			bool dgAbove = InDungeonAt(_target.transform.position);
+			if (dgAbove)
+			{
+				float fy = base.transform.position.y;
+				foreach (Transform item0 in _target.transform)
+				{
+					if (!item0.gameObject.activeSelf)
+					{
+						continue;
+					}
+					Collider c0 = item0.GetComponent<Collider>();
+					if (c0 != null && c0.bounds.center.y >= fy)
+					{
+						float d0 = Vector3.Distance(base.transform.position, c0.bounds.center);
+						if (d0 < num)
+						{
+							num = d0;
+							collider = c0;
+						}
+					}
+				}
+			}
 			foreach (Transform item in _target.transform)
 			{
+				if (collider != null && dgAbove)
+				{
+					break;
+				}
 				if (!item.gameObject.activeSelf)
 				{
 					continue;
@@ -3176,6 +3209,10 @@ public partial class HarvestController : MonoBehaviour
 		int claimedSkips = 0, underSkips = 0;
 		// CR2: in a dungeon in the Ore job, the muck piles go left-first, room by room (HarvestCrypt.cs)
 		List<GameObject> crCands = mode == 3 && InDungeonAt(base.transform.position) ? new List<GameObject>() : null;
+		if (crCands != null)
+		{
+			CrScanStart();
+		}
 		for (int i = 0; i < num; i++)
 		{
 			Collider collider = _scanBuffer[i];
@@ -3185,6 +3222,19 @@ public partial class HarvestController : MonoBehaviour
 			}
 			string type;
 			GameObject harvestCandidateWithType = GetHarvestCandidateWithType(collider, mode, out type);
+			if (crCands != null)
+			{
+				// CR5 B1/B2/B3: in a dungeon, body piles join the piles; chests and pick-up items are kept for the loot pick
+				CrSeeLoot(collider);
+				if (harvestCandidateWithType == null)
+				{
+					harvestCandidateWithType = CrBodyPile(collider);
+					if (harvestCandidateWithType != null)
+					{
+						type = "Destructible";
+					}
+				}
+			}
 			if (harvestCandidateWithType == null || !MHR_GatherRules.AllowTarget(this, harvestCandidateWithType, mode) || !_seenIds.Add(harvestCandidateWithType.GetInstanceID()))
 			{
 				continue;
@@ -3346,7 +3396,8 @@ public partial class HarvestController : MonoBehaviour
 			num2 = _bestTreeDist;
 			if (CompanionsPlugin.LogDetailed) Log("No logs/stumps found — falling back to standing tree");
 		}
-		if (crCands != null && crCands.Count > 0)
+		// CR5: also with no piles left (the loot in the cleared rooms)
+		if (crCands != null)
 		{
 			GameObject cr = CrPick(crCands, out bool crWait);
 			if (crWait)
