@@ -26,6 +26,8 @@ public partial class HarvestController
 
 	private Vector3 _dgEntrance;
 
+	private Vector3 _dgDoorIn;   // CR2: the entrance door inside the dungeon
+
 	private float _dgNextEntrance;
 
 	private float _dgAwaySince = -1f;
@@ -154,6 +156,11 @@ public partial class HarvestController
 			Character t = bai.GetTargetCreature();
 			if (bai.IsAlerted() || t == _character || (owner != null && t == owner))
 			{
+				// CR1: only if it can walk here (a muck pile or a wall between = not yet)
+				if (!CrEnemyReaches(c))
+				{
+					continue;
+				}
 				return true;
 			}
 		}
@@ -181,6 +188,7 @@ public partial class HarvestController
 		if (best != null)
 		{
 			_dgEntrance = best.m_targetPoint.transform.position;
+			_dgDoorIn = best.transform.position;   // CR2
 			_dgHasEntrance = true;
 		}
 	}

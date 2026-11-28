@@ -3168,6 +3168,8 @@ public partial class HarvestController : MonoBehaviour
 		int num8 = 0;
 		int outOfRange = 0;
 		int claimedSkips = 0, underSkips = 0;
+		// CR2: in a dungeon in the Ore job, the muck piles go left-first, room by room (HarvestCrypt.cs)
+		List<GameObject> crCands = mode == 3 && InDungeonAt(base.transform.position) ? new List<GameObject>() : null;
 		for (int i = 0; i < num; i++)
 		{
 			Collider collider = _scanBuffer[i];
@@ -3239,6 +3241,10 @@ public partial class HarvestController : MonoBehaviour
 				}
 				num3++;
 				float num11 = Vector3.Distance(base.transform.position, harvestCandidateWithType.transform.position);
+				if (crCands != null && (type == "Destructible" || type == "MineRock5" || type == "MineRock"))
+				{
+					crCands.Add(harvestCandidateWithType);
+				}
 				bool flag2 = type == "TreeBase";
 				if (flag2)
 				{
@@ -3333,6 +3339,15 @@ public partial class HarvestController : MonoBehaviour
 			gameObject = _bestTree;
 			num2 = _bestTreeDist;
 			if (CompanionsPlugin.LogDetailed) Log("No logs/stumps found — falling back to standing tree");
+		}
+		if (crCands != null && crCands.Count > 0)
+		{
+			GameObject cr = CrPick(crCands);
+			if (cr != null)
+			{
+				gameObject = cr;
+				num2 = Vector3.Distance(base.transform.position, cr.transform.position);
+			}
 		}
 		if (gameObject != null)
 		{
