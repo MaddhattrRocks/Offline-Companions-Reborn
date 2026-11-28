@@ -1165,6 +1165,30 @@ public partial class HarvestController
 	// C6: called from Update while it gets out (also after a job change)
 	private void OvOutTick()
 	{
+		// R1 (John 11-28 15:40Z, log 7f8230d3: Je handed the same pine to the Wood flow 65 times - its steps never ran while
+		// it got out): a thing the way out handed over is cleared here with the Wood / Stone job's own steps (the V5 check,
+		// then the walk, the swings and the drops); back to Idle = the way out goes on
+		if (_state == HarvestState.Moving || _state == HarvestState.Attacking || _state == HarvestState.CollectingDrops)
+		{
+			_ai?.SetFollowTarget(null);
+			if (OvHandClock())
+			{
+				return;
+			}
+			switch (_state)
+			{
+			case HarvestState.Moving:
+				UpdateMoving();
+				break;
+			case HarvestState.Attacking:
+				UpdateAttacking();
+				break;
+			case HarvestState.CollectingDrops:
+				UpdateCollectingDrops();
+				break;
+			}
+			return;
+		}
 		if (_woActive)
 		{
 			_ai?.SetFollowTarget(null);
