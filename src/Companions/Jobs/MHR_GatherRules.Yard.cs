@@ -34,11 +34,11 @@ namespace Companions
     {
         const float YardReuse = 25f;
 
-        static readonly string[] s_pileItems = { "Stone", "Wood" };
+        static readonly string[] s_pileItems = { "Stone", "Wood", "RoundLog" };   // W1 (John 11-28 19:23Z): core wood too
         static readonly Dictionary<string, KeyValuePair<GameObject, int>> s_pilePiece = new Dictionary<string, KeyValuePair<GameObject, int>>();
 
-        static string PilePrefab(string item) { return item == "Wood" ? "wood_stack" : "stone_pile"; }
-        static string PileWord(string item) { return item == "Wood" ? "wood" : "stone"; }
+        static string PilePrefab(string item) { return item == "Wood" ? "wood_stack" : item == "RoundLog" ? "wood_core_stack" : "stone_pile"; }
+        static string PileWord(string item) { return item == "Wood" ? "wood" : item == "RoundLog" ? "core wood" : "stone"; }
 
         // the game's pile piece for stone or wood and how much of it one takes
         static GameObject PilePiece(string item, out int cost)

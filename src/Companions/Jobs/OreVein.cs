@@ -82,7 +82,9 @@ public partial class HarvestController
 
 		public bool CuSeenDone;   // CT-B: copper - the parts it can hit were mined first (not saved)
 
-		public bool CuInside;     // CT-C: copper - a trench lap is over and the inside of the pit is lowered to it (not saved)
+		public bool CuInside;     // CT-C: copper - a trench lap is over and the inside of the pit is lowered to it (S1: saved)
+
+		public bool CuSqDue;      // S1: loaded while lowering the inside - its squares are made again once the pit map is built
 
 		public readonly List<OvSpot> Spots = new List<OvSpot>();
 
@@ -650,6 +652,8 @@ public partial class HarvestController
 
 	private const string OvKeyWays = "MHR_OvWays";
 
+	private const string OvKeyCuIn = "MHR_OvCuIn";   // S1 (John 11-28 19:22Z): copper - 1 = lowering the inside of the saved lap
+
 	private static void OvSave(OvPlan p)
 	{
 		if (p == null)
@@ -686,6 +690,10 @@ public partial class HarvestController
 			z.Set(OvKeyDone, p.Done ? 1 : 0);
 			z.Set(OvKeyLap, p.Lap);
 			z.Set(OvKeyWays, ways);
+			if (OvIsCopper(p))
+			{
+				z.Set(OvKeyCuIn, p.CuInside ? 1 : 0);
+			}
 		}
 	}
 
@@ -722,6 +730,13 @@ public partial class HarvestController
 			p.Done = z.GetInt(OvKeyDone, 0) == 1;
 			p.DoneChecked = false;       // I1: checked against the ground on the first vein tick
 			p.RingFixed = p.RingFixed || p.Done || p.Lap > 1;
+			// S1: copper saved while lowering the inside of its lap - that goes on (parts that show are still mined first)
+			if (OvIsCopper(p) && z.GetInt(OvKeyCuIn, 0) == 1)
+			{
+				p.CuSeenDone = true;
+				p.CuInside = true;
+				p.CuSqDue = true;
+			}
 			p.Ramps.Clear();
 			foreach (string w in z.GetString(OvKeyWays, "").Split(new[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries))
 			{
@@ -746,10 +761,13 @@ public partial class HarvestController
 				p.Done = false;
 				p.Lap = 1;
 				p.RingFixed = false;
+				p.CuSeenDone = false;   // S1: H1 starts everything again
+				p.CuInside = false;
+				p.CuSqDue = false;
 				if (CompanionsPlugin.LogNormal) LogInfo($"The vein \"{p.Name}\" has a deposit with nothing saved (joined since the save) - the trench round it is dug: lap 1 again (spots already down count as done), {p.Ramps.Count} way(s) up / out kept (H1)");
 				return;
 			}
-			if (CompanionsPlugin.LogNormal) LogInfo($"The vein \"{p.Name}\" carries on from its saved progress: {(p.Done ? "the trench is done" : $"trench lap {p.Lap}")}, {p.Ramps.Count} way(s) up / out cut before");
+			if (CompanionsPlugin.LogNormal) LogInfo($"The vein \"{p.Name}\" carries on from its saved progress: {(p.Done ? "the trench is done" : $"trench lap {p.Lap}")}{(p.CuInside ? ", lowering the inside of the pit (S1)" : "")}, {p.Ramps.Count} way(s) up / out cut before");
 			return;
 		}
 	}

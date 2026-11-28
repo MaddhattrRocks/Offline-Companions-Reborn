@@ -4862,6 +4862,19 @@ public partial class HarvestController
 		}
 		if (p.CuInside)
 		{
+			// S1: loaded while lowering the inside - the squares again once the pit map is built (it keeps the ore, the tomb
+			// and built pieces out of them)
+			if (p.CuSqDue)
+			{
+				if (p.Map == null || !p.Map.Built)
+				{
+					OvStandBy("waiting for the pit map (S1)");
+					return true;
+				}
+				p.CuSqDue = false;
+				OvCuSquares(c, p);
+				if (CompanionsPlugin.LogNormal) LogInfo($"The inside of the pit of \"{p.Name}\" for lap {p.Lap} goes on after the load (S1)");
+			}
 			if (OvCuSquarePick(c, out bool others))
 			{
 				return true;
@@ -4872,6 +4885,7 @@ public partial class HarvestController
 				return true;
 			}
 			p.CuInside = false;
+			OvSave(p);   // S1
 			int done = 0, failed = 0;
 			foreach (OvLowSq sq in c.CuSq)
 			{
@@ -4919,6 +4933,8 @@ public partial class HarvestController
 	private void OvCuInsideOn(OvPlan p)
 	{
 		p.CuInside = true;
+		p.CuSqDue = false;
+		OvSave(p);   // S1
 		OvCuSquares(s_ovClear.TryGetValue(p, out OvClear c) ? c : OvC(), p);
 	}
 
