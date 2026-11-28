@@ -870,7 +870,8 @@ public partial class HarvestController
 			return true;
 		}
 		// X2: a part held by an indestructible world object is mined first (nothing else can free the vein from it)
-		if (Time.time >= _clNextPick && OvWorldFirst(c))
+		// CU-A (John 11-28 16:27Z Q1 "Yes"): not on copper - no pop there; those parts are picked nearest first (OvCuSeen)
+		if (Time.time >= _clNextPick && !OvIsCopper(_vp) && OvWorldFirst(c))
 		{
 			return true;
 		}
@@ -914,6 +915,55 @@ public partial class HarvestController
 	// something within 2 m of it changes (a dig nearby brings it back); one that needs a ladder is left to the ladder
 	// rules. False = none now (the dirt and low parts, then OvOreChoose, as before)
 	private bool _cuS1;   // D-CU: OvCuSeen's stand search is running (S1)
+
+	// CU-B (John 11-28 16:27Z Q2 "yes"): a round OvCuSeen began; the places tried in it; why the last one was the wrong spot
+	private const int OvCuPlaces = 3;   // CU-B: at most 3 places per round, then the part is set aside
+
+	private bool _clCuS1;
+
+	private readonly List<Vector3> _clCuTried = new List<Vector3>();
+
+	private string _clCuMiss;
+
+	private List<Vector3> _sfpSkip;   // CU-B: places the part's stand search leaves out (within 1 m of one)
+
+	// CU-B: the wrong spot - a new place by the S1 rules, more than 1 m (OvPlaceOff) from every place tried this round;
+	// none, or 3 tried = the part is set aside (T2 brings it back)
+	private void OvCuNewPlace(OvPart part, string why)
+	{
+		if (_clCuTried.Count >= OvCuPlaces)
+		{
+			OvClFail($"{why} - copper: {OvCuPlaces} places tried (CU-B)");
+			return;
+		}
+		int r;
+		Vector3 st;
+		string w2;
+		_cuS1 = true;
+		_sfpSkip = _clCuTried;
+		try
+		{
+			r = OvStandForPart(part, out st, out w2);
+		}
+		finally
+		{
+			_cuS1 = false;
+			_sfpSkip = null;
+		}
+		if (r != 0)
+		{
+			OvClFail($"{why}; no other place to hit it from ({w2}) (CU-B)");
+			return;
+		}
+		_clCuTried.Add(st);
+		_clStand = st;
+		_clAim = _standAim;
+		_clWalk = true;
+		_dgBackNoProg = -1;
+		_moveTimer = 0f;
+		_ai?.StopMoving();
+		if (CompanionsPlugin.LogNormal) LogInfo($"The wrong spot for \"{part.C.name}\" ({why}) - another place: {MHR_Mover.Fmt(st)} (place {_clCuTried.Count} of {OvCuPlaces}) (CU-B)");
+	}
 
 	private bool OvCuSeen(OvClear c)
 	{
@@ -992,6 +1042,8 @@ public partial class HarvestController
 			}
 			_clPopWhy = "copper: the nearest part it can hit (N2)";
 			OvClBegin(pick, stand, ladder: false, low: OvIsLow(pick));
+			_clCuS1 = true;   // CU-B: a showing part's round - a swing that misses the ore = the wrong spot
+			_clCuTried.Add(stand);
 			return true;
 		}
 		// CU8 / N2: parts not tried yet - the next 4 at the next look (once a second), not the buried parts yet
@@ -3681,6 +3733,11 @@ public partial class HarvestController
 					taken++;
 					continue;
 				}
+				// CU-B: not within 1 m of a place already tried this round
+				if (_sfpSkip != null && _sfpSkip.Exists((Vector3 q) => Flat(q, pt) <= OvPlaceOff))
+				{
+					continue;
+				}
 				cand.Add(pt);
 			}
 		}
@@ -3998,7 +4055,7 @@ public partial class HarvestController
 	// with the pickaxe the ground is dug only when it comes before anything else, and then the swing stops): copper - the
 	// game's pickaxe swing from feet at pt, facing the part's centre, MINES without digging only when the first thing it
 	// meets (the highest ray that meets anything) is a part of this vein. True = so (hit = where).
-	private bool OvSwingOreFirst(Attack a, Vector3 pt, OvPart part, out Vector3 hit)
+	private bool OvSwingOreFirst(Attack a, Vector3 pt, OvPart part, out Vector3 hit, Vector3? face = null)
 	{
 		hit = part.Centre;
 		if (s_swMask < 0)
@@ -4020,7 +4077,7 @@ public partial class HarvestController
 				jointUp = Vector3.up * (j.position.y - base.transform.position.y);
 			}
 		}
-		Vector3 flat = part.Centre - pt;
+		Vector3 flat = (face ?? part.Centre) - pt;   // CU-B: facing the point it is about to swing at
 		flat.y = 0f;
 		if (flat.sqrMagnitude < 0.0001f)
 		{
@@ -4890,6 +4947,9 @@ public partial class HarvestController
 	{
 		_clFor = part;
 		_clRockWhy = null;   // J2
+		_clCuS1 = false;   // CU-B: set again by OvCuSeen
+		_clCuTried.Clear();
+		_clCuMiss = null;
 		OvPartClaim(part);   // F9
 		_sbWhy = null;   // SV5
 		_clStand = stand;
@@ -4957,6 +5017,8 @@ public partial class HarvestController
 	private void OvClOff()
 	{
 		_dgBackNoProg = -1;   // S3
+		_clCuS1 = false;   // CU-B
+		_clCuMiss = null;
 		_clFor = null;
 		_clWalk = false;
 		OvLnOff();
@@ -5028,6 +5090,14 @@ public partial class HarvestController
 			if (_state != HarvestState.Vein)
 			{
 				return;   // a swing hit a thing and handed it to the Wood / Stone flow: the round goes on after it
+			}
+			// CU-B: the wrong spot - another place
+			if (_clCuMiss != null)
+			{
+				string cw = _clCuMiss;
+				_clCuMiss = null;
+				OvCuNewPlace(part, cw);
+				return;
 			}
 			// K3: why the round ended
 			OvClFail(_clRockWhy != null ? _clRockWhy + $" (from {MHR_Mover.Fmt(me)})" : _dgLimit ? $"digging toward it from {MHR_Mover.Fmt(me)} reached the game's 8 m dig limit" : _dgPartMiss >= OvPartMissMax ? $"{OvPartMissMax} swings from {MHR_Mover.Fmt(me)} without hitting it" : $"{OvNoProgSwings} swings in a row from {MHR_Mover.Fmt(me)} neither hit it nor dug toward it");

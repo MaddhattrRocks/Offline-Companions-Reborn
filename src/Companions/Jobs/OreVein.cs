@@ -3871,6 +3871,14 @@ public partial class HarvestController
 			OvDigOff();
 			return;
 		}
+		// CU-B (John 11-28 16:27Z Q2): copper, a showing part's round - right before each swing, the S1 test from where it
+		// stands, facing where it swings: the swing's first thing met must be the vein, else no swing - another place
+		if (_dgPart && _clCuS1 && _clFor != null && !_clFor.IsRock && !OvSwingOreFirst(FindBestTool(2)?.m_shared?.m_attack, base.transform.position, _clFor, out _, _dgPoint))
+		{
+			_clCuMiss = "from where it stands its swing would not meet the ore first";
+			OvDigOff();
+			return;
+		}
 		if (_dgDirt && !_drForThing && OvIsSilver(_vp))
 		{
 			bool clean = OvSwingClean(FindBestTool(2)?.m_shared?.m_attack, base.transform.position, _dgPoint, out Vector3 sdg);
@@ -4164,6 +4172,14 @@ public partial class HarvestController
 			// is work too. Ends: 3 swings in a row that did neither (a dig at the game's 8 m limit is one of them, G5), or 20 swings that
 			// didn't hit the part.
 			Vector3 pf = base.transform.position;
+			// CU-B: copper, a showing part's round - a swing that didn't hit the ore is the wrong spot (no dig toward it here)
+			if (_clCuS1 && _clFor != null && !_clFor.IsRock && !hitOre)
+			{
+				if (CompanionsPlugin.LogDetailed) Log($"Swing at the part at {MHR_Mover.Fmt(_dgPoint)}: didn't hit the ore{dugAt}, feet {pf.y:F2} - the wrong spot (CU-B)");
+				_clCuMiss = "its swing didn't hit the ore";
+				OvDigOff();
+				return;
+			}
 			bool toward = !hitOre && dug && _dgDugPt.y >= pf.y + 0.3f && Flat(pf, _dgDugPt) <= Flat(pf, _dgPoint) + 0.3f;
 			bool pLimit = toward && GroundAt(_dgDugPt) <= OvFloor(_dgDugPt) + OvDigGain;
 			_dgNoProg = hitOre || (toward && !pLimit) ? 0 : _dgNoProg + 1;
