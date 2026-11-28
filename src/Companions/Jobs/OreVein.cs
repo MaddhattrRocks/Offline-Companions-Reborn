@@ -653,6 +653,8 @@ public partial class HarvestController
 
 	private const string OvKeyWays = "MHR_OvWays";
 
+	private const string OvKeySpots = "MHR_OvSpots";   // S2 (John 11-28 21:50Z): each trench spot's lap progress
+
 	private const string OvKeyCuIn = "MHR_OvCuIn";   // S1 (John 11-28 19:22Z): copper - 1 = lowering the inside of the saved lap
 
 	private static void OvSave(OvPlan p)
@@ -680,6 +682,21 @@ public partial class HarvestController
 			}
 		}
 		string ways = sb.ToString();
+		// S2: x, z, lap start, lap opened for, done this lap (closed spots are worked out again on load)
+		sb.Length = 0;
+		foreach (OvSpot s in p.Spots)
+		{
+			if (s.Closed)
+			{
+				continue;
+			}
+			if (sb.Length > 0)
+			{
+				sb.Append(';');
+			}
+			sb.Append(s.P.x.ToString("F2", ic)).Append(',').Append(s.P.z.ToString("F2", ic)).Append(',').Append(s.LapStart.ToString("F2", ic)).Append(',').Append(s.OpenLap.ToString(ic)).Append(',').Append(s.Done ? '1' : '0');
+		}
+		string spots = sb.ToString();
 		foreach (MineRock5 rock in p.Rocks)
 		{
 			ZNetView nv = rock != null ? rock.GetComponent<ZNetView>() : null;
@@ -691,6 +708,7 @@ public partial class HarvestController
 			z.Set(OvKeyDone, p.Done ? 1 : 0);
 			z.Set(OvKeyLap, p.Lap);
 			z.Set(OvKeyWays, ways);
+			z.Set(OvKeySpots, spots);   // S2
 			if (OvIsCopper(p))
 			{
 				z.Set(OvKeyCuIn, p.CuInside ? 1 : 0);
@@ -769,6 +787,39 @@ public partial class HarvestController
 				return;
 			}
 			if (CompanionsPlugin.LogNormal) LogInfo($"The vein \"{p.Name}\" carries on from its saved progress: {(p.Done ? "the trench is done" : $"trench lap {p.Lap}")}{(p.CuInside ? ", lowering the inside of the pit (S1)" : "")}, {p.Ramps.Count} way(s) up / out cut before");
+			// S2: the saved trench spots are the keep list of the ring made again (the 0.5 m keep rule): a matched spot keeps
+			// its lap start (so its lap depth) and its done state; the others start the lap as before
+			List<OvSpot> keep = new List<OvSpot>();
+			foreach (string w in z.GetString(OvKeySpots, "").Split(new[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries))
+			{
+				string[] f = w.Split(',');
+				if (f.Length != 5 || !float.TryParse(f[0], System.Globalization.NumberStyles.Float, ic, out float x) || !float.TryParse(f[1], System.Globalization.NumberStyles.Float, ic, out float zz)
+					|| !float.TryParse(f[2], System.Globalization.NumberStyles.Float, ic, out float ls) || !int.TryParse(f[3], System.Globalization.NumberStyles.Integer, ic, out int ol))
+				{
+					continue;
+				}
+				keep.Add(new OvSpot { P = new Vector3(x, 0f, zz), LapStart = ls, OpenLap = ol, Done = f[4] == "1", DoneWhy = f[4] == "1" ? "done before the load (S2)" : null });
+			}
+			if (keep.Count > 0 && OvRing(p, keep))
+			{
+				int kept = 0, done = 0;
+				foreach (OvSpot sp in p.Spots)
+				{
+					foreach (OvSpot k in keep)
+					{
+						if (Flat(k.P, sp.P) <= OvKeep)
+						{
+							kept++;
+							break;
+						}
+					}
+					if (sp.Done)
+					{
+						done++;
+					}
+				}
+				if (CompanionsPlugin.LogNormal) LogInfo($"The trench of \"{p.Name}\" carries on from its saved spots: {kept} of {p.Spots.Count} spots kept their lap, {done} done this lap (S2)");
+			}
 			return;
 		}
 	}
@@ -2166,6 +2217,7 @@ public partial class HarvestController
 				s.DoneWhy = "at the trench goal";
 			}
 		}
+		OvSave(p);   // S2: the new lap's starts
 		if (open == 0)
 		{
 			p.Done = true;
@@ -2274,6 +2326,7 @@ public partial class HarvestController
 			_ovSpot = null;
 		}
 		if (CompanionsPlugin.LogDetailed) Log($"Trench spot {s.Idx + 1}/{_vp?.Spots.Count ?? 0} at {MHR_Mover.Fmt(s.P)}: done for lap {_vp?.Lap ?? 0} ({why}), ground {GroundAt(s.P):F2}");
+		OvSave(_vp);   // S2
 	}
 
 	// L1: the plan's nearest deposit that is still there (alive, active) becomes its rock. False = none left
