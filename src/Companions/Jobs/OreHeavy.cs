@@ -41,6 +41,11 @@ public partial class HarvestController
 			}
 			_hvDrops.Clear();
 		}
+		// G-A (log cdd19c5d: the drop took its only ore and an empty trip to the dump followed): no ore left - no trip
+		if (!MHR_GatherRules.HasOre(_humanoid))
+		{
+			return false;
+		}
 		return OvHeavyDump();
 	}
 

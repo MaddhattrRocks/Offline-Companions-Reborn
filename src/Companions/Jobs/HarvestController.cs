@@ -800,6 +800,12 @@ public partial class HarvestController : MonoBehaviour
 			OvBackToPit();
 			return;
 		}
+		// G3: a trip off a vein that is still there is over (and it is not over its weight line, so it isn't sent straight
+		// back out) - back to that vein before a new deposit
+		if (mode == 3 && _ovBackRock != null && _vp == null && _vFor == null && _state == HarvestState.Idle && !_ovOut && (_ai == null || _ai.PendingDepositContainer == null) && !MHR_GatherRules.TripBusy(this) && !IsOverweight() && OvBackToRock())
+		{
+			return;
+		}
 		// R1 (John 11-22 Q3): idle on no vein - a kept pit within 20 m with its rock gone and items still on its list is joined
 		if (mode == 3 && _ovBack == null && _vp == null && _vFor == null && _state == HarvestState.Idle && !_ovOut && (_ai == null || _ai.PendingDepositContainer == null) && !MHR_GatherRules.TripBusy(this) && OvJoinPit())
 		{
@@ -835,6 +841,12 @@ public partial class HarvestController : MonoBehaviour
 			}
 			// FF3 / F5: then the ore - dropped to what it can carry (picked up after the pop), the vein's ore dump (OreHeavy.cs)
 			if (OvHeavyStart())
+			{
+				return;
+			}
+			// G2 (John 11-28 19:04Z): over the weight line away from home - it never leaves the vein for it: the junk toss,
+			// then it pauses right here until there's room
+			if (GetCurrentWeight() >= OverweightThreshold && MHR_GatherRules.HeavyOnVein(this))
 			{
 				return;
 			}

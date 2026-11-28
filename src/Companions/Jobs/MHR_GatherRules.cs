@@ -584,6 +584,37 @@ namespace Companions
             catch (Exception e) { Warn("HandleOverweight: " + e.Message); }
         }
 
+        // G2 (John 11-28 19:04Z): over the weight line on its vein after the stone / wood toss and the ore dump had nothing
+        // to do - away from home it stays on the vein: the junk toss (as HandleOverweight), then it stands still with its
+        // plan kept until its weight is under the line. At home: false (the old trip to the home chest).
+        internal static bool HeavyOnVein(HarvestController h)
+        {
+            try
+            {
+                CompanionSetup cs = h.GetComponent<CompanionSetup>();
+                if (cs != null && cs.HasHomePosition() && MHR_ToolKeeper.AtHome(cs)) return false;
+                Per p = P(h); float now = Time.time;
+                if (now - p.LastHeavyCall > 1.5f) p.TooHeavy = false;
+                p.LastHeavyCall = now;
+                if (p.PileActive) return true;
+                Humanoid hum = h.GetComponent<Humanoid>();
+                if (hum != null && !InDungeon(h) && StartJunkToss(h, p, hum)) return true;
+                h.GetComponent<CompanionAI>()?.StopMoving();
+                if (!p.TooHeavy)
+                {
+                    p.TooHeavy = true;
+                    if (CompanionsPlugin.LogNormal) Info("Too heavy with the stone, wood, ore and junk dealt with - pausing on the vein until there's room (G2)");
+                }
+                if (now >= p.NextHeavySpeak)
+                {
+                    p.NextHeavySpeak = now + 60f;
+                    h.GetComponent<CompanionTalk>()?.SayProblem("pack_full_chest", ModLocalization.Loc("hc_speech_pack_full_chest"));
+                }
+                return true;
+            }
+            catch (Exception e) { Warn("HeavyOnVein: " + e.Message); return false; }
+        }
+
         // Replaces HarvestController.FindNearestChest. Never tombstones. Near home: chests around home. Away from home:
         // chests, carts and ships close to the companion (an outpost, the cart you brought, your ship).
         // 1.5.95: nearRadius > 0 - only chests (carts, ships) that close to the companion (the Ore job's 20 m)

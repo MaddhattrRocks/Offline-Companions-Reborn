@@ -292,6 +292,7 @@ public partial class HarvestController
 	// a trip off the pit (ore to a chest, too heavy) during the cleanup keeps the plan here, and it goes back to the pit's
 	// list once the trip is over
 	private OvPlan _ovBack;
+	private GameObject _ovBackRock;   // G3: the vein a trip left, while it was still there
 
 	private bool _ovTrip;   // F1: the OvLeaveOut being started is a trip (the chest trip, too heavy / bag full)
 
@@ -795,6 +796,7 @@ public partial class HarvestController
 		_vRock = rock;
 		_vp = p;
 		_ovBack = null;   // F1: a new vein - no way back to the last pit
+		_ovBackRock = null;   // G3
 		_ovPitOpen = false;
 		MHR_GatherRules.ClosePit(this);   // F1: the last vein's pit is closed for stone piles
 		_ovAxeDone = false;
@@ -885,6 +887,8 @@ public partial class HarvestController
 	{
 		// F1: a trip off the pit during the cleanup (the rock gone, the pit open) - the plan is kept for the way back
 		OvPlan back = _ovTrip && _vFor == null && _vp != null && _ovPitOpen ? _vp : null;
+		// G3 (John 11-28 19:04Z): a trip off a vein that is still there - back to that vein after it, before a new deposit
+		GameObject backRock = _ovTrip && _vFor != null && _vRock != null ? _vFor : null;
 		_ovTrip = false;
 		OvPartRelease();
 		OvRelease();
@@ -927,6 +931,8 @@ public partial class HarvestController
 			RestoreLoadout();
 		}
 		_ovBack = back;
+		_ovBackRock = backRock;
+		if (backRock != null && CompanionsPlugin.LogNormal) LogInfo($"A trip off the vein ({why}) - back to the same vein after it (G3)");
 		if (back != null && CompanionsPlugin.LogNormal) LogInfo($"A trip off the pit of \"{back.Name}\" ({why}) - back to the pit's list after it");
 	}
 
@@ -948,6 +954,24 @@ public partial class HarvestController
 		_ai?.SetFollowTarget(null);
 		_state = HarvestState.Vein;
 		if (CompanionsPlugin.LogNormal) LogInfo($"Back to the pit of \"{p.Name}\" after its trip - the pit's list again");
+	}
+
+	// G3: the trip off a vein is over (the same checks as the F1 way back) - back to that vein by the normal vein start,
+	// which takes its kept plan; the vein gone = the scan as before
+	internal bool OvBackToRock()
+	{
+		GameObject rock = _ovBackRock;
+		_ovBackRock = null;
+		if (rock == null || !rock.activeInHierarchy || rock.GetComponent<MineRock5>() == null)
+		{
+			if (CompanionsPlugin.LogNormal) LogInfo("The vein it left for its trip is gone - looking for work as before (G3)");
+			return false;
+		}
+		if (CompanionsPlugin.LogNormal) LogInfo($"Back to the vein \"{MHR_Items.NiceName(rock)}\" after its trip (G3)");
+		_target = rock;
+		_targetType = "MineRock5";
+		OvStart();
+		return true;
 	}
 
 	// R1 (John 11-22 21:05Z Q3 yes, 21:25Z): when it left each kept pit's cleanup (it joins that pit again only after a change)
@@ -1068,6 +1092,7 @@ public partial class HarvestController
 	{
 		_stuckInHole = false;
 		_ovBack = null;   // F1: the job changed - no way back to the pit
+		_ovBackRock = null;   // G3
 		if (_vFor == null || _ovOut)
 		{
 			return;
