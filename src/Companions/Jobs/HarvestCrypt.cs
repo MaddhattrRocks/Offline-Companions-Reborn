@@ -177,9 +177,11 @@ public partial class HarvestController
 	}
 
 	// is anything of the pile left at its place (a cracked pile carries on as the rock there)?
+	// P1: a pile finished with the rest under the floor counts as gone (the route goes on into the room past it)
 	private static bool CrPileLeftAt(GameObject pile, Vector3 at)
 	{
-		return CrLiveAt(pile, at) != null;
+		GameObject g = CrLiveAt(pile, at);
+		return g != null && !CrDone(g);
 	}
 
 	// the pile, or what carries on at its place (a cracked pile carries on as the rock there); null = nothing left

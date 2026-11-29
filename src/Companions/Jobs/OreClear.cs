@@ -4074,7 +4074,14 @@ public partial class HarvestController
 	// CR6 M1: the same swing test, for any rock or pile (mine = is the first thing met part of it)
 	// M1d (game: Attack.DoMeleeAttack strikes every ray's first hit): anyRay = true if ANY ray's first hit is mine (a crypt
 	// pile - no ground to dig there); false = copper's rule, the topmost ray that meets anything must be mine
-	private bool OvSwingFirstIs(Attack a, Vector3 pt, Vector3 centre, Vector3? face, System.Func<Collider, bool> mine, out Vector3 hit, bool anyRay = false)
+	// P2 (John 11-29 00:47Z, crypt piles): gameOrigin = the game's own start point and direction (Attack.DoMeleeAttack /
+	// GetAttackOrigin / GetMeleeAttackDir): the rays start from the origin joint's full position (not only its height),
+	// turned to the facing tested; look = the body's look direction - the swing tilts toward it, up to m_maxYAngle
+	private Vector3 _crLastHand;    // P5: the hand point's offset from the feet (body frame) the last gameOrigin test used
+
+	private float _crLastTilt;      // P5: the up/down tilt (degrees) the last gameOrigin test used
+
+	private bool OvSwingFirstIs(Attack a, Vector3 pt, Vector3 centre, Vector3? face, System.Func<Collider, bool> mine, out Vector3 hit, bool anyRay = false, bool gameOrigin = false, Vector3? look = null)
 	{
 		hit = centre;
 		if (s_swMask < 0)
@@ -4088,12 +4095,14 @@ public partial class HarvestController
 		float offset = a != null ? a.m_attackOffset : 0f;
 		bool vertical = a == null || a.m_attackType == Attack.AttackType.Vertical;
 		Vector3 jointUp = Vector3.zero;
+		Vector3 jointLocal = Vector3.zero;   // P2: the joint in the body's own frame (game: originJoint.position)
 		if (a != null && !string.IsNullOrEmpty(a.m_attackOriginJoint) && _character != null && _character.GetVisual() != null)
 		{
 			Transform j = Utils.FindChild(_character.GetVisual().transform, a.m_attackOriginJoint);
 			if (j != null)
 			{
 				jointUp = Vector3.up * (j.position.y - base.transform.position.y);
+				jointLocal = Quaternion.Inverse(base.transform.rotation) * (j.position - base.transform.position);
 			}
 		}
 		Vector3 flat = (face ?? centre) - pt;   // CU-B: facing the point it is about to swing at
@@ -4104,11 +4113,25 @@ public partial class HarvestController
 		}
 		Quaternion yaw = Quaternion.LookRotation(flat.normalized, Vector3.up);
 		Vector3 fwd = yaw * Vector3.forward;
-		Vector3 o = pt + jointUp + Vector3.up * height + yaw * Vector3.right * offset;
+		Vector3 o = gameOrigin ? pt + yaw * jointLocal + Vector3.up * height + yaw * Vector3.right * offset : pt + jointUp + Vector3.up * height + yaw * Vector3.right * offset;
+		// P2 (game: GetMeleeAttackDir): forward tilted toward the look direction's up/down, at most m_maxYAngle
+		Vector3 local = Vector3.forward;
+		if (gameOrigin && look.HasValue && a != null)
+		{
+			Vector3 aim = new Vector3(fwd.x, look.Value.y, fwd.z).normalized;
+			Vector3 ad = Vector3.RotateTowards(fwd, aim, Mathf.PI / 180f * a.m_maxYAngle, 10f);
+			local = Quaternion.Inverse(yaw) * ad;
+			fwd = ad;
+		}
+		if (gameOrigin)
+		{
+			_crLastHand = jointLocal;
+			_crLastTilt = Mathf.Asin(Mathf.Clamp(local.y, -1f, 1f)) * Mathf.Rad2Deg;
+		}
 		float half = angle / 2f;
 		for (float ang = -half; ang <= half; ang += 4f)
 		{
-			Vector3 dir = yaw * ((vertical ? Quaternion.Euler(ang, 0f, 0f) : Quaternion.Euler(0f, -ang, 0f)) * Vector3.forward);
+			Vector3 dir = yaw * ((vertical ? Quaternion.Euler(ang, 0f, 0f) : Quaternion.Euler(0f, -ang, 0f)) * local);
 			int n = width > 0f ? Physics.SphereCastNonAlloc(o, width, dir, s_swHits, Mathf.Max(0f, range - width), s_swMask, QueryTriggerInteraction.Ignore) : Physics.RaycastNonAlloc(o, dir, s_swHits, range, s_swMask, QueryTriggerInteraction.Ignore);
 			Collider first = null;
 			float fd = float.MaxValue;

@@ -1322,7 +1322,8 @@ public partial class HarvestController : MonoBehaviour
 		bool rock = IsRockLikeTarget();
 		if (rock)
 		{
-			_lockedAttackFaceTarget = GetRockFacePosition();
+			// P2: a crypt pile - the point the walking check faced when it passed
+			_lockedAttackFaceTarget = CrStandActive && _crHasFace ? _crFace : GetRockFacePosition();
 			_attackFaceLocked = true;
 		}
 		else
@@ -2766,7 +2767,8 @@ public partial class HarvestController : MonoBehaviour
 		if (CrStandActive)
 		{
 			// M1d (John 11-20: aim at the part's own rock, never its box): the nearest point of the tested part's rock
-			Vector3 cr = SafeClosestPoint(_crStandPart, base.transform.position);
+			// P2/P3: the point the walking check faced, else the part's real surface (never its box)
+			Vector3 cr = _crHasFace ? _crFace : CrSurface(_crStandPart, base.transform.position, ReflectionHelper.GetRightItem(_humanoid)?.m_shared?.m_attack);
 			cr.y = Mathf.Max(cr.y, base.transform.position.y + 0.1f);
 			return cr;
 		}
@@ -2854,7 +2856,8 @@ public partial class HarvestController : MonoBehaviour
 		Vector3 vector = ((_state != HarvestState.Attacking || !IsRockLikeTarget()) ? GetEffectiveTargetPosition() : (_attackFaceLocked ? _lockedAttackFaceTarget : GetRockFacePosition()));
 		Vector3 vector2 = vector - base.transform.position;
 		vector2.y = 0f;
-		if (vector2.sqrMagnitude < 0.1f)
+		// P2: not on a crypt pile - it keeps the point its swing check faced
+		if (vector2.sqrMagnitude < 0.1f && !CrStandActive)
 		{
 			vector = _target.transform.position;
 		}
@@ -3265,6 +3268,11 @@ public partial class HarvestController : MonoBehaviour
 			{
 				// part 2 M5: all that's left of this vein is under the ground - finished
 				if (underSkips++ == 0 && CompanionsPlugin.LogDetailed) Log($"  Skipping \"{harvestCandidateWithType.name}\" - every part left of it is under the ground");
+			}
+			else if (mode == 3 && InDungeonAt(base.transform.position) && CrDone(harvestCandidateWithType))
+			{
+				// P1 (John 11-29 00:47Z): every part left of this crypt pile is under the floor - finished
+				if (underSkips++ == 0 && CompanionsPlugin.LogDetailed) Log($"  Skipping \"{harvestCandidateWithType.name}\" - every part left of it is under the floor, finished (P1)");
 			}
 			else if (_blacklist.ContainsKey(harvestCandidateWithType.GetInstanceID()))
 			{
