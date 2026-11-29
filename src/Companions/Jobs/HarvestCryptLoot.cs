@@ -253,10 +253,13 @@ public partial class HarvestController
 			return false;
 		}
 		Vector3 near = NearestOfVein(_crLoot.gameObject, base.transform.position);
-		if (Vector3.Distance(base.transform.position, near) > CrReachNear)
+		// L3: in reach = the mover's own arrival test (flat reach and within 1.5 m height).
+		Vector3 me = base.transform.position;
+		if (CrFlat(me, near) > CrReachNear || Mathf.Abs(me.y - near.y) > 1.5f)
 		{
 			MHR_Mover.Go(_ai, Time.deltaTime, near, CrReachNear, false, "Loot");
-			if (MHR_Mover.GaveUp(_ai))
+			// L4: also end when the mover is stuck (gave up or no headway).
+			if (MHR_Mover.GaveUp(_ai) || MHR_Mover.Stuck(_ai))
 			{
 				CrLootEnd("can't get to it", skip: true);
 			}
