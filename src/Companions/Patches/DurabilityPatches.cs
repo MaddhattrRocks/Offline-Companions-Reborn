@@ -118,7 +118,7 @@ public static class DurabilityPatches
 					float totalDamage = hit.GetTotalDamage();
 					hit.ApplyArmor(totalArmor);
 					float totalDamage2 = hit.GetTotalDamage();
-					if (CompanionsPlugin.LogDetailed) CompanionsPlugin.Log.LogDebug($"[Durability] Armor reduction — totalArmor={totalArmor:F1} " + $"dmg {totalDamage:F1} → {totalDamage2:F1} " + $"(blocked {totalDamage - totalDamage2:F1}) " + "companion=\"" + __instance.m_name + "\"");
+					if (CompanionsPlugin.LogDetailed) CompanionsPlugin.Log.LogDebug($"[Durability] Armor reduction — totalArmor={totalArmor:F1} " + $"dmg {totalDamage:F1} → {totalDamage2:F1} " + $"(blocked {totalDamage - totalDamage2:F1}) from {hit.m_hitType} " + "companion=\"" + __instance.m_name + "\"");   // SP3: the game's hit type
 				}
 			}
 		}

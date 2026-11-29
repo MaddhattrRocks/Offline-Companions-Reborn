@@ -583,7 +583,7 @@ namespace Companions
             gap += CartRank(ai, s, tid, now) * (myReach + 1.5f);
 
             bool playerMoving = now - t.StillSince < 1.0f;
-            Vector3 goal = TrailPoint(t, pp, gap);
+            Vector3 goal = SafeTrailPoint(t, pp, gap);
             float dGoal = Flat(me, goal);
             // start when it has dropped back from its place; stop when it gets closer to the player than its place (never
             // up against the player's cart), or once there while the player stands still
@@ -594,7 +594,7 @@ namespace Companions
 
             // aim a little up the path while the player walks on, so it keeps going instead of arriving and starting again;
             // a step slower than the player once it's at its place, so it drops back a little rather than running into them
-            Vector3 aim = playerMoving ? TrailPoint(t, pp, Mathf.Max(1f, gap - 1.5f)) : goal;
+            Vector3 aim = playerMoving ? SafeTrailPoint(t, pp, Mathf.Max(1f, gap - 1.5f)) : goal;
             int pace = Pace(player, dGoal, distP, maxD);
             if (playerMoving && distP < gap + 0.5f && pace > MHR_Mover.SpeedWalk) pace--;
             MHR_Mover.Go(ai, dt, aim, 0.5f, true, MHR_Mover.FollowTag, pace);
@@ -652,6 +652,14 @@ namespace Companions
             w.y = pp.y + s.SpotDy;
             return w;
         }
+        // SP2: a point on the player's path, further back while spikes are on it (1.5 m a step, at most 8, as the cart rule)
+        static Vector3 SafeTrailPoint(T t, Vector3 pp, float back)
+        {
+            Vector3 p = TrailPoint(t, pp, back);
+            for (int k = 0; k < 8 && MHR_Mover.SpikeNear(p, 0.7f) != null; k++) { back += 1.5f; p = TrailPoint(t, pp, back); }
+            return p;
+        }
+
         static Vector3 Goal(CompanionAI ai, S s, T t, Vector3 pp, int tid)
         {
             if (s.Trail)
@@ -660,7 +668,8 @@ namespace Companions
                 // right behind them)
                 float back = 2f + Rank(ai, tid) * 1.5f;
                 Vector3 p = TrailPoint(t, pp, back);
-                for (int k = 0; k < 8 && MHR_Cart.InCartWay(p, CartSpotPad, ai.GetComponent<Character>()); k++) { back += 1.5f; p = TrailPoint(t, pp, back); }
+                // SP2: and while spikes are on that point (the player isn't hurt by them, a companion is)
+                for (int k = 0; k < 8 && (MHR_Cart.InCartWay(p, CartSpotPad, ai.GetComponent<Character>()) || MHR_Mover.SpikeNear(p, 0.7f) != null); k++) { back += 1.5f; p = TrailPoint(t, pp, back); }
                 return p;
             }
             s.Spot = SpotXZ(s, t, pp);
@@ -714,6 +723,7 @@ namespace Companions
             if (hit.normal.y < 0.6f || Mathf.Abs(hit.point.y - pp.y) > 2.5f) return false;
             if (MHR_Water.DepthAt(hit.point) > 1.0f) return false;
             if (MHR_Mover.NearFire(hit.point, 1.2f)) return false;   // 1.4.88: not in the fire pit (1.5.44: nor at its edge)
+            if (MHR_Mover.SpikeNear(hit.point, 0.7f) != null) return false;   // SP1: nor against spikes (the recall spots' 0.7 m)
             g = hit.point;
             return true;
         }
