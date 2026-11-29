@@ -291,7 +291,10 @@ Water at least this deep (meters) in a companion's way is jumped over when it's 
 The widest stretch of water (meters) a companion jumps over.
 
 **SwimStaminaShore** — Default: 0.25 · Range: 0 – 1  
-When a swimming companion's stamina drops below this share (0.25 = 25%), it heads for the nearest shore, whatever it was doing.
+When a swimming companion's stamina drops below this share (0.25 = 25%), it heads for the nearest way out of the water (anywhere it can stand or climb out), whatever it was doing.
+
+**DrowningTeleport** — Default: On  
+On: a following companion drowning (swimming with no stamina) is brought next to you once its health is down to 10%, so it has time to find a way out first. Off: it drowns like a player would.
 
 ## Combat
 
@@ -575,7 +578,7 @@ The Wood, Stone, Ore and Forage jobs.
 **Range** — Default: 40 · Range: 10 – 150  
 Wood, Stone, Ore and Forage with Follow off: how far (meters) from where it's working it goes for trees, rocks and plants - around home when the job is started near home, otherwise around where it was started. It keeps working there when you leave.
 
-**FollowRange** — Default: 10 · Range: 5 – 60  
+**FollowRange** — Default: 20 · Range: 5 – 60  
 Wood, Stone and Ore with Follow on: a tree or rock has to be within this many meters of you. With nothing that close the companion just follows you. (With Follow off see Range; Forage has ForageFollowRange.)
 
 **FollowLogRange** — Default: 20 · Range: 5 – 60  
@@ -1065,6 +1068,9 @@ Death: seconds between looks for its own leftover tombstone nearby.
 
 **LogLevel** — Default: `Normal` · Options: `Off`, `Normal`, `Detailed`  
 How much the mod writes to the BepInEx log. Off: warnings and errors only. Normal: the main events (orders, deaths, portals, jobs starting and stopping, problems). Detailed: everything the companions think and do, plus the diagnostics - turn this on when sending a log with a bug report. Lower levels cost nothing: the lines aren't even put together.
+
+**PitMapOverlay** — Default: Off  
+Testing: draw the Ore job's map of a vein's pit (squares of 0.5 m) while companions work it. Each solid layer is drawn with its top, its underside and its sides: orange = a part of the vein (red-orange where it reaches down into the ground), grey = rock or stone, brown = a tree or other thing, blue = built by a player, red = can't be damaged, a blue tint = under water; brown walls = a step in the ground over 0.5 m (the trench walls). Ground: green, purple where something hangs over it. White = where a companion stands, yellow = where one is walking to. Can be switched on and off while playing.
 
 **TombstoneNavTimeout** — Default: 120 · Range: 10 – 600  
 Death: seconds a companion keeps trying to get to its tombstone before giving up.

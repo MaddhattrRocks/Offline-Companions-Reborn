@@ -2,10 +2,18 @@
 
 All notable changes to this fork of ProfMags' Offline Companions. Versions before 1.4.0 are the original mod (see [ProfMags' Thunderstore page](https://thunderstore.io/c/valheim/p/ProfMags/Offline_Companions/) for that history) plus the initial batch of Valheim 1.0 API-compatibility fixes that let the mod load and run at all on 1.0.
 
-## 1.5.9
-- Smelting no longer stutters every few seconds in a big base: piles and chests are looked up far less often and much more cheaply.
-- Companions' blocks, parries and weapon hits no longer shake your screen (Combat > CompanionCameraShake to keep it).
-- Several companions with the same name all respawn (each is known by its own ID); hold-to-resurrect works at a low frame rate and says on screen why when it can't.
+## 1.6.0
+- **Mining rebuilt to work like a player.** Silver veins: a trench round the whole vein, cleared under until it pops, then the pit cleaned up. Copper: the area cleared and parts mined as they show, no trench. The game's own pickaxe swing and digging, standing where a swing really reaches the rock, and one shared plan per vein for the whole team, kept between sessions.
+- **Ore handling.** At 90% weight with a chest within 20 m of the pit, ore goes to the chest and they come back. Stone, wood and core wood are piled or tossed. Over the carry limit they drop the extra and come back for it.
+- **Sunken crypts.** The Ore job turns on by itself inside. They clear muck and body piles room by room, left first, one doorway at a time, fight what's there, then loot the chests and pick up items like amber once a room is clear.
+- **Carts.** Each companion can pull its own cart while you pull yours. Hitched, they never run and slow to a walk if the cart lags, so it stays on. They walk round carts and step out of the way.
+- **Hot tub.** Repair and Restock keeps it fuelled; fires and torches are topped up once low (RepairAndRestock > FuelAtOrBelow, replaces FuelBelow).
+- **Spikes.** They keep off every kind, Ashlands fortress spikes included, never stand next to them, and get straight out if they end up inside.
+- **Water.** Better ways out of deep water, a drowning companion brought to you at 10% health (Movement > DrowningTeleport), no repairing pieces they'd have to swim to reach. Ashlands water that burns is treated like lava.
+- **Weapon wear works like yours** - only a hit wears it, not every swing. A broken tool is swapped for another working one.
+- **Performance and UI.** Smoother frame rate, faster inventory and settings panels, no smelting stutter; the status panel can be moved (Controls > MoveUiKey).
+- **Also:** no screen shake from companions' blocks and hits (Combat > CompanionCameraShake to keep it); respawn by ID, so several companions can share a name; hold-to-resurrect works at a low frame rate; doors incl. the hexagonal gate; farm zones can match a building's angle; the farmer skips crops it can't reach.
+- **Known issues:** in a sunken crypt a doorway muck pile can sometimes be left uncleared ("I can't reach that Muddy Scrap Pile") - break it yourself and they carry on. Pulling carts, swimming and Ashlands water have had only light testing - please report problems with your LogOutput.log.
 
 ## 1.5.8
 - Torches: companions carry one at night and in dark dungeons and caves (Torch > DarkLevel), not in a lit base or next to you holding yours; held in either hand and kept lit in a fight in the off hand; it burns down like yours (Torch > BurnsDown) and is never repaired. Companions fight with their fists rather than a torch.
