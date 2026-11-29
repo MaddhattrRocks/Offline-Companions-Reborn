@@ -4,6 +4,50 @@ Every change, version by version. The `CHANGELOG.md` shipped with the mod is a s
 
 All notable changes to this fork of ProfMags' Offline Companions. Versions before 1.4.0 are the original mod (see [ProfMags' Thunderstore page](https://thunderstore.io/c/valheim/p/ProfMags/Offline_Companions/) for that history) plus the initial batch of Valheim 1.0 API-compatibility fixes that let the mod load and run at all on 1.0.
 
+## 1.6.0
+### Mining (the Ore job, rebuilt)
+- The Ore job was rebuilt on the existing jobs and the shared mover, and it works a vein like a player. Silver: a trench dug round the outside of the whole vein, lap by lap, then the dirt under it dug out until it pops (the game's own support rule decides what holds it up), then the pit cleaned up. Copper: the trees and rocks round it are cleared, the parts it can reach are mined first, then the dirt to the rest is dug out with the parts mined as they show - no trench, no pop.
+- Every swing is the game's own: the game's damage, digging and support checks for companion swings (the original mod's damage overrides and dig gate are gone). A place to stand counts only where the game's pickaxe swing really meets the rock first, aimed at its surface, never its box.
+- One shared plan per vein for several companions: shared lists of dirt points, parts and loose items with claims, a pit map of the dug ground (Advanced > PitMapOverlay draws it), walking routes planned on that map, and the plan saved with the vein between sessions.
+- Ways out of the trench and pit: ramps cut from the trench floor, stacked ladders where a part is too high, saved ways out, getting out first in a fight, the mover's own climbs and drops checked for falls and head room.
+- Things in the way (trees, logs, stumps, bushes, rocks, plain rock holding the vein) are cleared with the Wood and Stone jobs' own steps. Plain rocks are never part of the vein; they are carved through. Indestructible world objects next to a vein are worked round.
+- Stuck protection is progress-based - no time limits on long jobs.
+### Ore, stone and bags
+- At 90% carry weight with a player chest within 20 m of the pit, a companion goes out, puts only the ore in the chest and comes back to the same vein. Over the carry limit it drops only the extra and comes back for it.
+- Ore before stone in bags; stone and wood are picked up only under half carry. Stone, wood and core wood go into stone piles (only the Ore job builds them) or are tossed when over the weight line, also on every climb-out.
+- After a pop the whole pit is cleaned of ore, leftovers go in one place, and the last load is picked up to the carry limit.
+- Tools: a broken tool is replaced by any other working tool it carries, for any job; weapon wear now follows the game's own code (only a hit wears it, at the world's durability rate) instead of a drain on every swing.
+### Sunken crypts
+- The Ore job turns on by itself inside a sunken crypt and back off outside. Companions clear muck piles and body piles room by room, the left-most pile first, with only one companion at a time opening the way into the next room; the route is shared and kept for the session.
+- Enemies come first, then body piles, then muck piles. A pile part whose top is under the floor counts as done. They step up until the swing really connects and clear what is in front of them in a doorway, never parts behind the wall.
+- Once a room is clear they loot its chests (as much as fits under their weight line) and pick up items like amber and rubies by hand.
+### Carts
+- One cart per puller instead of one per game: a companion can pull its own cart while you pull yours.
+- A companion pulling a cart follows straight behind you (behind your cart if you pull one), never runs while hitched, and drops to a walk while the cart lags past 60% of the distance the game lets go at (until it is back under 40%).
+- Companions walk round carts and step out of the way of a cart someone pulls; a cart that comes loose is taken back only when it's safe (upright, still, nobody else on it).
+### Water, heat and spikes
+- Swimming: drowning and the no-refill-in-deep-water rule run first; a way out of the water is anywhere the swim ends or within one jump. A following companion drowning at 10% health is brought to you (Movement > DrowningTeleport).
+- Ashlands water that burns counts as lava unless the companion is heat-proof or the crossing is short; they get out before the first hit, revive on dry ground, and loot a tombstone in hot water from dry ground. Gear heat resistance now counts for companions.
+- Spikes: any damaging area that isn't a creature's, a fire or a thrown attack counts as spikes (the Ashlands fortress wall spikes weren't seen before). Follow, regroup and idle spots and the points on your path keep 0.7 m from spikes, and a companion inside a hurt zone heads straight out.
+- Repair and Restock doesn't repair a piece it would have to swim to reach (the game's no-hammer-while-swimming rule); that piece is left until the next load.
+### Repair and Restock
+- The hot tub is fuelled like a fire. Fires, torches, braziers and the hot tub are topped up once their fuel is down to RepairAndRestock > FuelAtOrBelow (default 3) and then filled; this replaces the old FuelBelow setting.
+### Performance, UI and other fixes
+- Smoother frame rate (cached lookups, shared lists, [Perf] timing on Detailed), faster inventory panels, and the F8 settings panel built in the background.
+- The companion status panel and companion panels can be moved (Controls > MoveUiKey, General > MinimapPanelOffsetX / Y).
+- Doors: the hexagonal gate, and doors hung on a post, are found and walked through properly.
+- Farm zones can match a building's angle (22.5° steps, or copy a piece's angle); the seed list shows every seed and crops get their full grow room; the farmer skips crops it can't reach.
+- Auto-pickup items no longer circle the companion; per-world respawn list; tombstone IDs are never 0; no follow warp into the air.
+### Known issues
+- In a sunken crypt a doorway muck pile can sometimes be left uncleared ("I can't reach that Muddy Scrap Pile") - break it yourself and they carry on.
+- Pulling carts, swimming and Ashlands water have had only light testing - please report problems with your LogOutput.log.
+### Earlier fixes in this release
+- Smelting stutter (player report: a hitch every few seconds in smelting mode, worse when there was only fuel for the kiln): every 3 s the job went through every building piece several times - once for smelters, once for chests, and once per ore type per furnace looking for piles, each check building new text from the piece's name. Now the piles of every material are found in one pass per scan, whether a piece is a pile, a chest or a smelter is worked out once and remembered, and the full look through chests and piles runs every 10 s while every furnace is at least half full of ore and fuel and every kiln has 10 wood or more, or when the last look found nothing to load (finished output and drops are still checked every 3 s). Upkeep and cooking share the faster pile check. With LogLevel on Detailed a scan over 2 ms is logged ([Perf] smelt scan took ...).
+- Camera shake: the game's effects can shake the camera of anyone close by, whoever caused them, and a companion plays the same block, parry and weapon-hit effects as the player - so a companion parrying next to you shook your screen. Now the camera shake in effects from a companion's block, parry and melee/area hits is switched off (sound and sparks stay); new setting Combat > CompanionCameraShake (off) brings it back. With LogLevel on Detailed every camera shake near you is logged ([Shake]: the effect, how far, and any companion close by).
+- Respawning by ID: whether a dead companion is "already alive" was decided by its name, so with several companions called "Companion" a dead one was refused for good ("Duplicate blocked") while another of that name lived. Now each is known by its own permanent ID: a companion that really is alive again keeps its tombstone for its gear only (on-screen "... is already alive - its gear stays in the tombstone"); an old tombstone without an ID whose name is taken tries again a minute later instead of giving up.
+- Hold to resurrect at a low frame rate: the 7 s hold reset whenever more than 0.25 s passed between the game's repeats of a held Use (every 0.2 s, later when the frame rate drops) - with many companions out it never finished. Now 0.6 s. A refused resurrect says why on screen.
+- Log: the companion panel's "m_splitSlider not available" note is logged once, on Detailed (it was a warning every time the panel was built).
+
 ## 1.5.8
 - Door command: it only ever opened doors - on an open door the companion answered ("Door's open!") and did nothing. Now it opens a shut door and closes an open one, the nearest companion goes (both used to), and a locked door gets "It's locked." New lines hc_cmd_doorclose_1-3 and hc_cmd_door_locked.
 - Controller: Use on a companion opened its bag while the pause menu (or another menu or panel) was open. It now waits for the game to take input, the same check the game uses for the player.

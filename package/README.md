@@ -10,12 +10,12 @@ A Valheim **1.0** update of **[Offline Companions](https://thunderstore.io/c/val
 
 > **Found a bug?** Please report it on [GitHub Issues](https://github.com/MaddhattrRocks/Offline-Companions-Reborn/issues) with your BepInEx `LogOutput.log` attached (in `BepInEx/` inside your Valheim or mod-manager profile folder) — companions log what they're doing and why, which makes problems much easier to track down. You can also report it in the [Bugs tab on Nexus Mods](https://www.nexusmods.com/valheim/mods/4047?tab=bugs) or start a thread on [Hexium](https://valheim.hexium.gg/mods/Maddhattr/Offline_Companions_Reborn#fn-threads).
 
-## Recent Highlights (v1.5.8)
-- **Torches.** Companions light a torch at night and in dark dungeons and caves, and it burns down like yours.
-- **Full controller support.** Every action has its own controller bind with an optional modifier (hold block + Y to command, hold block + X for the wheel by default), any bind can be cleared, and the hints show your controller's buttons. The settings panel (F8) works with a controller too.
-- **Ashlands lava.** Companions go round lava, get straight off it, and don't chase enemies or loot onto it. (This is a minimal fix and not fully tested for edge cases.)
-- **Easier to walk up to.** A companion stays put a little longer while your crosshair is on it.
-- **Logging you can turn down.** Advanced > LogLevel (Off / Normal / Detailed).
+## Recent Highlights (v1.6.0)
+- **Mining like a player.** Silver veins are trenched, dug out under until they pop and cleaned up; copper is cleared and mined as the parts show - one shared plan for the whole team.
+- **Sunken crypts.** Companions clear the muck and body piles room by room, fight, then loot the chests and pick up items like amber.
+- **Carts.** Each companion can pull its own cart behind yours, at a pace that keeps it on.
+- **Safer around hazards.** Every kind of spike (Ashlands ones too), burning Ashlands water, deep water and drowning.
+- **Smoother.** Better frame rate and faster panels; weapon wear like yours; the hot tub kept fuelled.
 
 See `CHANGELOG.md` for the version-by-version detail.
 
@@ -213,6 +213,8 @@ They're grouped into: **General, Controls, Follow, Movement, Combat, Food, Stami
 The names you can use are written to `OfflineCompanionsReborn.Cooking.txt`, `.Hunting.txt` and `.Fishing.txt` in the config folder at startup.
 
 Updating from an older version? Your changed settings are carried over to their new names automatically the first time you load in.
+
+**Moving the companion status panel** (the health and stamina list under the minimap): open your inventory so you have a mouse cursor, press `F7`, drag the panel where you want it, and press `F7` again to save. Or set **General > MinimapPanelOffsetX / MinimapPanelOffsetY** directly (negative Y = lower, e.g. `-80` to clear a clock or weather display under the minimap). The key is **Controls > MoveUiKey**, and it also moves an open companion panel.
 
 </details>
 

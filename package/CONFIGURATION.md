@@ -73,6 +73,12 @@ Stops other mods from deleting a companion outright (for example mods that clear
 **ShowMinimapPanel** — Default: On  
 Show the companion status panel under the minimap.
 
+**MinimapPanelOffsetX** — Default: 0 · Range: -4000 – 4000  
+Moves the companion status panel sideways from its spot under the minimap (UI units: negative = left, positive = right). Dragging the panel in reposition mode (Controls > MoveUiKey) sets this too.
+
+**MinimapPanelOffsetY** — Default: 0 · Range: -4000 – 4000  
+Moves the companion status panel up or down from its spot under the minimap (UI units: negative = down, positive = up; each companion row is about 64). Dragging the panel in reposition mode (Controls > MoveUiKey) sets this too.
+
 **ShowOverheadBars** — Default: On  
 Show health and stamina bars above each companion's head.
 
@@ -112,6 +118,9 @@ Hold this while looking at a companion to open its command wheel.
 
 **ConfigPanelKey** — Default: `F8`  
 Opens the in-game settings panel, where all of these settings can be changed.
+
+**MoveUiKey** — Default: `F7`  
+Turns reposition mode on and off: drag the companion status panel (under the minimap) or an open companion panel with the mouse, then press it again to save where it is. Open your inventory first to get a mouse cursor for the status panel. None = no key.
 
 **FarmZoneKey** — Default: `Z`  
 Pressed together with FarmZoneModifier: opens the farm zone editor.
@@ -282,7 +291,10 @@ Water at least this deep (meters) in a companion's way is jumped over when it's 
 The widest stretch of water (meters) a companion jumps over.
 
 **SwimStaminaShore** — Default: 0.25 · Range: 0 – 1  
-When a swimming companion's stamina drops below this share (0.25 = 25%), it heads for the nearest shore, whatever it was doing.
+When a swimming companion's stamina drops below this share (0.25 = 25%), it heads for the nearest way out of the water (anywhere it can stand or climb out), whatever it was doing.
+
+**DrowningTeleport** — Default: On  
+On: a following companion drowning (swimming with no stamina) is brought next to you once its health is down to 10%, so it has time to find a way out first. Off: it drowns like a player would.
 
 ## Combat
 
@@ -293,6 +305,9 @@ On: companions attack a creature as soon as it has noticed you or a companion. O
 
 **HealthRetreatPct** — Default: 0.3 · Range: 0.05 – 0.9  
 Below this share of its health (0.3 = 30%) a companion fights defensively: it takes out its best blocking shield and doesn't open with a torch.
+
+**CompanionCameraShake** — Default: Off  
+Off: a companion's block, parry and weapon hits don't shake your screen (the game shakes the camera of anyone close to those effects, whoever caused them). The sound and sparks stay. Your own blocks, parries and hits you take shake as normal. On: the game's shake for companions too.
 
 **FleeHealthPct** — Default: 0.15 · Range: 0.05 – 0.6  
 Below this share of its health (0.15 = 15%) a companion runs away from the enemy.
@@ -563,7 +578,7 @@ The Wood, Stone, Ore and Forage jobs.
 **Range** — Default: 40 · Range: 10 – 150  
 Wood, Stone, Ore and Forage with Follow off: how far (meters) from where it's working it goes for trees, rocks and plants - around home when the job is started near home, otherwise around where it was started. It keeps working there when you leave.
 
-**FollowRange** — Default: 10 · Range: 5 – 60  
+**FollowRange** — Default: 20 · Range: 5 – 60  
 Wood, Stone and Ore with Follow on: a tree or rock has to be within this many meters of you. With nothing that close the companion just follows you. (With Follow off see Range; Forage has ForageFollowRange.)
 
 **FollowLogRange** — Default: 20 · Range: 5 – 60  
@@ -868,8 +883,8 @@ How far (meters, from the eyes) the companion can reach a piece to repair it. A 
 **Restock** — Default: On  
 Repair and Restock: keep fires, torches and braziers near home fuelled, one piece of fuel at a time like a player. Fuel comes from the pack or is fetched from a chest; what's left over goes back in a chest. The Refuel... settings below pick which kinds.
 
-**FuelBelow** — Default: 0.8 · Range: 0.1 – 1  
-Top up a fire when its fuel is below this share of full (0.8 = 80%). It's filled all the way up.
+**FuelAtOrBelow** — Default: 3 · Range: 0 – 50  
+Top up a fire, torch, brazier or hot tub only once its fuel is down to this many pieces or less (as a player tops up a fire that's getting low). It's then filled all the way up. Replaces the old FuelBelow share.
 
 **RefuelFires** — Default: On  
 Restock: campfires, fire pits and bonfires.
@@ -1053,6 +1068,9 @@ Death: seconds between looks for its own leftover tombstone nearby.
 
 **LogLevel** — Default: `Normal` · Options: `Off`, `Normal`, `Detailed`  
 How much the mod writes to the BepInEx log. Off: warnings and errors only. Normal: the main events (orders, deaths, portals, jobs starting and stopping, problems). Detailed: everything the companions think and do, plus the diagnostics - turn this on when sending a log with a bug report. Lower levels cost nothing: the lines aren't even put together.
+
+**PitMapOverlay** — Default: Off  
+Testing: draw the Ore job's map of a vein's pit (squares of 0.5 m) while companions work it. Each solid layer is drawn with its top, its underside and its sides: orange = a part of the vein (red-orange where it reaches down into the ground), grey = rock or stone, brown = a tree or other thing, blue = built by a player, red = can't be damaged, a blue tint = under water; brown walls = a step in the ground over 0.5 m (the trench walls). Ground: green, purple where something hangs over it. White = where a companion stands, yellow = where one is walking to. Can be switched on and off while playing.
 
 **TombstoneNavTimeout** — Default: 120 · Range: 10 – 600  
 Death: seconds a companion keeps trying to get to its tombstone before giving up.
