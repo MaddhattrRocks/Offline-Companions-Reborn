@@ -4064,11 +4064,15 @@ public partial class HarvestController
 	// meets (the highest ray that meets anything) is a part of this vein. True = so (hit = where).
 	private bool OvSwingOreFirst(Attack a, Vector3 pt, OvPart part, out Vector3 hit, Vector3? face = null)
 	{
-		return OvSwingFirstIs(a, pt, part.Centre, face, m5 => _vp != null && _vp.Rocks.Contains(m5), out hit);
+		return OvSwingFirstIs(a, pt, part.Centre, face, c =>
+		{
+			MineRock5 m5 = c.GetComponentInParent<MineRock5>();
+			return m5 != null && _vp != null && _vp.Rocks.Contains(m5);
+		}, out hit);
 	}
 
-	// CR6 M1: the same swing test, for any rock (mine = the rock the first thing met must belong to)
-	private bool OvSwingFirstIs(Attack a, Vector3 pt, Vector3 centre, Vector3? face, System.Func<MineRock5, bool> mine, out Vector3 hit)
+	// CR6 M1: the same swing test, for any rock or pile (mine = is the first thing met part of it)
+	private bool OvSwingFirstIs(Attack a, Vector3 pt, Vector3 centre, Vector3? face, System.Func<Collider, bool> mine, out Vector3 hit)
 	{
 		hit = centre;
 		if (s_swMask < 0)
@@ -4127,8 +4131,7 @@ public partial class HarvestController
 			{
 				continue;
 			}
-			MineRock5 m5 = first.GetComponentInParent<MineRock5>();
-			if (m5 != null && mine(m5))
+			if (mine(first))
 			{
 				hit = fp;
 				return true;

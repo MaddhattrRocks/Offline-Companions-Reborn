@@ -3,10 +3,10 @@ using UnityEngine;
 
 namespace Companions;
 
-// CR6 M1 (John 11-28 23:54Z, replaces CR5 A1): a cracked pile (MineRock5) in a dungeon - before swinging, a place to
+// CR6 M1 (John 11-28 23:54Z, replaces CR5 A1): a pile in a dungeon (cracked or whole, M1b) - before swinging, a place to
 // stand where the game's own pickaxe swing (OvSwingFirstIs, the copy of Attack.DoMeleeAttack's rays) meets THIS pile
 // first, that it can walk to. Parts nearest first; round each part, rings 0.8 / 1.2 / 1.6 m out from its edge, 12
-// directions each (John: "Yes"), put down on the walkable floor; the first that passes is taken. It walks there, swings
+// directions each (John: "Yes"), put down on the floor (a down-ray, M1a; the game's FindValidPoint is broken); the first that passes is taken. It walks there, swings
 // from within 0.7 m (the mod's good-spot distance), facing that part - no stepping in, no re-approach. A part breaks:
 // a new search. The CR3 retry: a new search with the failed place left out. No place at all: it leaves the pile.
 public partial class HarvestController
@@ -27,7 +27,8 @@ public partial class HarvestController
 
 	private readonly List<Vector3> _crStandBad = new List<Vector3>();
 
-	private bool CrStandTarget => _target != null && _targetType == "MineRock5" && InDungeonAt(_target.transform.position);
+	// M1b (John 11-29 00:10Z): every crypt pile - a cracked one (MineRock5) and a whole one / body pile (Destructible)
+	private bool CrStandTarget => _target != null && (_targetType == "MineRock5" || _targetType == "Destructible") && InDungeonAt(_target.transform.position);
 
 	private bool CrStandActive => _crStandOk && _crStandFor == _target && _crStandPart != null && _crStandPart.gameObject.activeSelf && CrStandTarget;
 
@@ -69,20 +70,32 @@ public partial class HarvestController
 		_crStandFor = _target;
 		_crStandOk = false;
 		_crStandPart = null;
-		MineRock5 m5 = _target.GetComponent<MineRock5>();
-		if (m5 == null || Pathfinding.instance == null)
-		{
-			return;
-		}
+		GameObject pile = _target;
+		bool cracked = _targetType == "MineRock5";
+		// the first thing the swing meets must be part of this pile
+		System.Func<Collider, bool> mine = c => c != null && (cracked ? (Component)c.GetComponentInParent<MineRock5>() : c.GetComponentInParent<Destructible>()) is Component k && k.gameObject == pile;
 		Attack a = FindBestTool(2)?.m_shared?.m_attack;
 		Vector3 me = base.transform.position;
 		List<Collider> parts = new List<Collider>();
-		foreach (Transform t in _target.transform)
+		if (cracked)
 		{
-			Collider c = t.gameObject.activeSelf ? t.GetComponent<Collider>() : null;
-			if (c != null)
+			foreach (Transform t in _target.transform)
 			{
-				parts.Add(c);
+				Collider c = t.gameObject.activeSelf ? t.GetComponent<Collider>() : null;
+				if (c != null)
+				{
+					parts.Add(c);
+				}
+			}
+		}
+		else
+		{
+			foreach (Collider c in _target.GetComponentsInChildren<Collider>())
+			{
+				if (c != null && c.enabled && !c.isTrigger)
+				{
+					parts.Add(c);
+				}
 			}
 		}
 		parts.Sort((x, y) => Vector3.Distance(me, x.bounds.center).CompareTo(Vector3.Distance(me, y.bounds.center)));
@@ -97,10 +110,13 @@ public partial class HarvestController
 				{
 					Vector3 dir = Quaternion.Euler(0f, k * (360f / CrStandDirs), 0f) * Vector3.forward;
 					Vector3 q = new Vector3(b.center.x, me.y, b.center.z) + dir * (edge + r);
-					if (!Pathfinding.instance.FindValidPoint(out Vector3 pt, q, r, Pathfinding.AgentType.Humanoid))
+					// M1a (John 11-29 00:10Z): put down on the floor with a straight-down ray like the mod's hop search
+					// (MHR_Mover.FindHopBridge: from 1.5 m above, its layers); landing on the pile itself = no spot
+					if (!Physics.Raycast(new Vector3(q.x, me.y + 1.5f, q.z), Vector3.down, out RaycastHit fh, 12f, MHR_Mover.Mask()) || mine(fh.collider))
 					{
 						continue;
 					}
+					Vector3 pt = fh.point;
 					bool bad = false;
 					foreach (Vector3 v in _crStandBad)
 					{
@@ -115,7 +131,7 @@ public partial class HarvestController
 						continue;
 					}
 					tried++;
-					if (!OvSwingFirstIs(a, pt, b.center, null, x => x == m5, out _))
+					if (!OvSwingFirstIs(a, pt, b.center, null, mine, out _))
 					{
 						continue;
 					}

@@ -1681,8 +1681,8 @@ public partial class HarvestController : MonoBehaviour
 				if (_targetType == "MineRock5")
 				{
 					_rock5CurrentSegment = null;
-					CrStandFailed();   // CR6 M1: a new search, with this place left out
 				}
+				CrStandFailed();   // CR6 M1: a crypt pile - a new search, with this place left out
 				_noDamageSwings = 0;
 				if (CompanionsPlugin.LogNormal) LogInfo("Its swings aren't reaching \"" + _target.name + "\" (something in the way) - " + (_targetType == "TreeLog" ? "trying another side" : "trying again from closer") + (IsRockLikeTarget() ? " (CR3)" : ""));
 				_reapproach = true;
@@ -2756,7 +2756,7 @@ public partial class HarvestController : MonoBehaviour
 		{
 			return base.transform.position;
 		}
-		if (_targetType == "MineRock5" && CrStandActive)
+		if (CrStandActive)
 		{
 			return _crStandPart.bounds.center;   // CR6 M1: facing the part the place was tested against
 		}

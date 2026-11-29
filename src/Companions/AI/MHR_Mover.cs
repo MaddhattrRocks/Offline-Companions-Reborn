@@ -79,7 +79,7 @@ namespace Companions
 
         public const float StillTime = 2.5f, NoProgressTime = 8f;
 
-        static int Mask()
+        internal static int Mask()   // CR6 M1a: also the crypt stand search's floor ray
         {
             if (s_mask == -1) s_mask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain", "vehicle");
             return s_mask;
