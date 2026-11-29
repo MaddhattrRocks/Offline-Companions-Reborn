@@ -602,7 +602,17 @@ namespace Companions
             if (spike != null)
             {
                 Vector3 cp = spike.ClosestPoint(pos); Vector3 off = pos - cp; off.y = 0f;
-                if (off.sqrMagnitude > 0.0001f)
+                // SP5: inside the hurt zone the nearest point is where it stands - straight out, away from the zone's middle
+                if (off.sqrMagnitude <= 0.0001f)
+                {
+                    Vector3 mid = pos - spike.bounds.center; mid.y = 0f;
+                    if (mid.sqrMagnitude > 0.0001f)
+                    {
+                        dir = mid.normalized;
+                        if (now >= s.NextFireLog) { s.NextFireLog = now + 10f; if (CompanionsPlugin.LogDetailed) Dbg("[Move|" + tag + Who() + "] inside the spikes' reach at " + Fmt(pos) + " - straight out (SP5)"); }
+                    }
+                }
+                else
                 {
                     off.Normalize();
                     Vector3 along = Vector3.Cross(Vector3.up, off);
@@ -2916,7 +2926,9 @@ namespace Companions
                     Collider col = s_spikeBuf[i];
                     if (col == null) continue;
                     Aoe aoe = col.GetComponentInParent<Aoe>();
-                    if (aoe == null || aoe.GetComponentInParent<Piece>() == null || aoe.GetComponentInParent<Fireplace>() != null) continue;
+                    // SP4 (log 453b104f): any damaging area that isn't a creature's, a fire or a thrown attack - built or not (the
+                    // Ashlands fortress wall spikes have no Piece, so the old "a built piece" rule never saw them)
+                    if (aoe == null || aoe.GetComponentInParent<Character>() != null || aoe.GetComponentInParent<Fireplace>() != null || aoe.GetComponentInParent<Projectile>() != null) continue;
                     if (aoe.m_damage.GetTotalDamage() <= 0f) continue;
                     return col;
                 }
