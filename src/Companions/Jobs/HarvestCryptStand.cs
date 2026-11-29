@@ -69,6 +69,10 @@ public partial class HarvestController
 
 	private void CrStandSearch()
 	{
+		if (_ai != null)
+		{
+			MHR_Mover.Release(_ai);   // M1e: the walk to the next place starts the mover's stuck clocks over
+		}
 		_crPreMiss = 0;
 		_crStandFor = _target;
 		_crStandOk = false;
@@ -172,16 +176,35 @@ public partial class HarvestController
 			ResetToIdle();
 			return true;
 		}
+		// M1e (John 11-29 00:34Z): like a player walking up until the pickaxe connects - within the rock try distance
+		// (attack range + 1.2 m, HarvestController's re-approach distance) the swing test from where it is, facing the
+		// part's own rock; it passes = stop here and swing
+		Vector3 me = base.transform.position;
+		Vector3 rock = SafeClosestPoint(_crStandPart, me);
+		if (Vector3.Distance(me, rock) <= GetAttackRange() + 1.2f)
+		{
+			GameObject pile = _crStandFor;
+			bool cracked = _targetType == "MineRock5";
+			System.Func<Collider, bool> mine = c => c != null && (cracked ? (Component)c.GetComponentInParent<MineRock5>() : c.GetComponentInParent<Destructible>()) is Component k && k.gameObject == pile;
+			Attack a = ReflectionHelper.GetRightItem(_humanoid)?.m_shared?.m_attack ?? FindBestTool(2)?.m_shared?.m_attack;
+			if (OvSwingFirstIs(a, me, _crStandPart.bounds.center, rock, mine, out _, anyRay: true))
+			{
+				if (CompanionsPlugin.LogDetailed) Log($"Crypt: the swing connects from {MHR_Mover.Fmt(me)} - swinging from here (M1e)");
+				EnterAttacking();
+				return true;
+			}
+		}
 		float at = CrStandAt;
-		if (Vector3.Distance(base.transform.position, _crStand) <= at)
+		if (Vector3.Distance(me, _crStand) <= at)
 		{
 			EnterAttacking();
 			return true;
 		}
 		MHR_Mover.Go(_ai, dt, _crStand, at * 0.5f, false, "Gather");
-		if (MHR_Mover.GaveUp(_ai))
+		// M1e: every walk ends - the mover gave up, or no headway for the mover's own stuck time (8 s)
+		if (MHR_Mover.GaveUp(_ai) || MHR_Mover.NoHeadway(_ai) >= MHR_Mover.NoProgressTime)
 		{
-			if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: can't get to the place {MHR_Mover.Fmt(_crStand)} - another one (CR6)");
+			if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: can't get to the place {MHR_Mover.Fmt(_crStand)} - another one (M1e)");
 			_crStandBad.Add(_crStand);
 			CrStandSearch();
 		}
