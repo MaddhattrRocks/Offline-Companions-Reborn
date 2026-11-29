@@ -1204,6 +1204,11 @@ public partial class HarvestController : MonoBehaviour
 			_scanTimer = 1.5f;
 			return;
 		}
+		// CR6 M1: a cracked pile in a dungeon - walk to its place to swing from (or leave it: no such place)
+		if (CrStandMove(Time.deltaTime))
+		{
+			return;
+		}
 		Vector3 effectiveTargetPosition = GetEffectiveTargetPosition();
 		Vector3 vector = effectiveTargetPosition - base.transform.position;
 		float num = Mathf.Abs(vector.y);
@@ -1526,7 +1531,7 @@ public partial class HarvestController : MonoBehaviour
 			return;
 		}
 		// 1.5.68: a log is reached in 3D - not from under it (log 9aef82b6: a swing from 10.6 m below a log in the branches)
-		if (num3 > num2 || (_targetType == "TreeLog" && num > attackRange + 0.5f && !_character.InAttack()))
+		if (!CrStandActive && (num3 > num2 || (_targetType == "TreeLog" && num > attackRange + 0.5f && !_character.InAttack())))
 		{
 			_reapproach = true;
 			_attackFaceLocked = false;
@@ -1539,7 +1544,7 @@ public partial class HarvestController : MonoBehaviour
 		// 1.4.79: the distance above is to the spot beside the rock, not the rock itself. On a big rock the surface can be
 		// further than the pickaxe reaches, so every swing missed (1.4.78 log: 10 swings at 1.5 m, no damage). Check the
 		// actual surface and step in until it's in reach (up to 2.5 s, then swing anyway).
-		if (flag && _character != null && !_character.InAttack())
+		if (flag && _character != null && !_character.InAttack() && !CrStandActive)
 		{
 			Vector3 surface;
 			float surfaceDist;
@@ -1676,6 +1681,7 @@ public partial class HarvestController : MonoBehaviour
 				if (_targetType == "MineRock5")
 				{
 					_rock5CurrentSegment = null;
+					CrStandFailed();   // CR6 M1: a new search, with this place left out
 				}
 				_noDamageSwings = 0;
 				if (CompanionsPlugin.LogNormal) LogInfo("Its swings aren't reaching \"" + _target.name + "\" (something in the way) - " + (_targetType == "TreeLog" ? "trying another side" : "trying again from closer") + (IsRockLikeTarget() ? " (CR3)" : ""));
@@ -1696,7 +1702,7 @@ public partial class HarvestController : MonoBehaviour
 			ResetToIdle();
 			return;
 		}
-		if (flag9 && _swingCount > 0 && _swingCount % 2 == 0 && num > attackRange * 0.85f && !HoldingGoodSpot)
+		if (flag9 && _swingCount > 0 && _swingCount % 2 == 0 && num > attackRange * 0.85f && !HoldingGoodSpot && !CrStandActive)
 		{
 			_reapproach = true;
 			_attackFaceLocked = false;
@@ -2608,36 +2614,16 @@ public partial class HarvestController : MonoBehaviour
 			float num = float.MaxValue;
 			// 1.5.95: digging (Ore job, outdoors) - the nearest part, buried or not; it digs to it like a player
 			bool dig = DigMode();
-			// CR5 A1 (John 11-28 23:34Z): in a dungeon only the parts whose middle is at or above its feet (a part under the
-			// crypt floor can't be hit - the swing meets the floor); none above it = the nearest part as before
-			bool dgAbove = InDungeonAt(_target.transform.position);
-			if (dgAbove)
+			// CR6 M1 (replaces CR5 A1, John 11-28 23:54Z): in a dungeon the part comes with a place to swing from where the
+			// game's swing meets this pile first (HarvestCryptStand.cs)
+			if (CrStandEnsure())
 			{
-				float fy = base.transform.position.y;
-				foreach (Transform item0 in _target.transform)
-				{
-					if (!item0.gameObject.activeSelf)
-					{
-						continue;
-					}
-					Collider c0 = item0.GetComponent<Collider>();
-					if (c0 != null && c0.bounds.center.y >= fy)
-					{
-						float d0 = Vector3.Distance(base.transform.position, c0.bounds.center);
-						if (d0 < num)
-						{
-							num = d0;
-							collider = c0;
-						}
-					}
-				}
+				Collider sp = _crStandPart;
+				_rock5CurrentSegment = sp;
+				return new Vector3(sp.bounds.center.x, sp.bounds.min.y, sp.bounds.center.z);
 			}
 			foreach (Transform item in _target.transform)
 			{
-				if (collider != null && dgAbove)
-				{
-					break;
-				}
 				if (!item.gameObject.activeSelf)
 				{
 					continue;
@@ -2769,6 +2755,10 @@ public partial class HarvestController : MonoBehaviour
 		if (_target == null)
 		{
 			return base.transform.position;
+		}
+		if (_targetType == "MineRock5" && CrStandActive)
+		{
+			return _crStandPart.bounds.center;   // CR6 M1: facing the part the place was tested against
 		}
 		if (_targetType == "MineRock5")
 		{

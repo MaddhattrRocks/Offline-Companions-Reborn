@@ -24,6 +24,8 @@ public partial class HarvestController
 
 	private readonly HashSet<int> _crNoHurtSaid = new HashSet<int>();
 
+	private readonly HashSet<int> _crChestSaid = new HashSet<int>();   // CR6 C1: the chest line said once
+
 	private Component _crLoot;        // the chest / pick-up item it is on (null = none)
 
 	private int _crLootClaim;
@@ -61,9 +63,20 @@ public partial class HarvestController
 		else
 		{
 			Container c = col.GetComponentInParent<Container>();
-			if (c != null && c.GetComponentInParent<Character>() == null && !IsBuilt(c.gameObject) && c.GetInventory() != null && c.GetInventory().NrOfItems() > 0)
+			if (c != null && c.GetComponentInParent<Character>() == null)
 			{
-				found = c;
+				// CR6 C1 (John 11-28 23:54Z): any chest no player placed (the game's own flag) - wear and tear doesn't count
+				Piece pc = c.GetComponentInParent<Piece>();
+				bool placed = pc != null && pc.IsPlacedByPlayer();
+				bool empty = c.GetInventory() == null || c.GetInventory().NrOfItems() == 0;
+				if (_crChestSaid.Add(c.GetInstanceID()) && CompanionsPlugin.LogDetailed)
+				{
+					Log($"  Crypt chest \"{Utils.GetPrefabName(c.gameObject)}\" at {MHR_Mover.Fmt(c.transform.position)}: {(placed ? "placed by a player - left alone" : empty ? "empty" : "loot")} (CR6)");
+				}
+				if (!placed && !empty)
+				{
+					found = c;
+				}
 			}
 		}
 		if (found != null && _crSeenIds.Add(found.GetInstanceID()))
