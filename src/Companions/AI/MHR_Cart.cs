@@ -302,6 +302,26 @@ namespace Companions
             return s_pulled.TryGetValue(ch.gameObject.GetInstanceID(), out c) && c.Cart != null && Attached(c.Cart, ch);
         }
 
+        // CA1/CA2: how far the one pulling is from its cart's shafts, and the game's let-go distance (false = not pulling)
+        public static bool ShaftGap(Character ch, out float d, out float max, out Vagon v)
+        {
+            d = 0f; max = 0f; v = null;
+            if (ch == null) return false;
+            C c;
+            if (!s_pulled.TryGetValue(ch.gameObject.GetInstanceID(), out c) || c.Cart == null || !Attached(c.Cart, ch)) return false;
+            v = c.Cart;
+            d = FromShafts(v, ch);
+            max = DetachDistance(v);
+            return max > 0f;
+        }
+
+        // CA2: the weight in the cart
+        public static float Load(Vagon v)
+        {
+            try { return v != null && v.m_container != null && v.m_container.GetInventory() != null ? v.m_container.GetInventory().GetTotalWeight() : 0f; }
+            catch { return 0f; }
+        }
+
         // Vagon.Interact: someone used the cart (the release order, the player taking it) - that let-go was meant
         internal static void NoteUsed(Vagon v)
         {

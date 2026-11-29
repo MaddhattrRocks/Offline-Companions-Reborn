@@ -16,6 +16,7 @@ namespace Companions
             public bool HotOk; public float HotCheckAt = -10f;   // W1: this route's hot-water stretch is short enough
             public Vector3 Goal, Dest; public float Dist; public string Tag = "";
             public int Gait = -1; public float GaitAt;   // 1.5.94: walk 0 / jog 1 / run 2 as last set, and when
+            public bool CartLag; public float CartLogAt = -10f, CartLogY;   // CA1/CA2: the cart lags past 60% of its let-go distance; the pull log
             public bool Quiet;   // 1.5.4: sneaking - no jumps it can do without
             public bool FireReplan;   // 1.5.70: stepped out of a fire - plan again from outside it
             public Vagon GoalCart; public float NextGoalCart; public float CartLog;   // 1.5.97 (C9/C10): the cart this walk is heading for, and the walk-round log
@@ -775,6 +776,29 @@ namespace Companions
         {
             int want = walk ? 0 : (run ? 2 : 1);
             float now = Time.time;
+            // CA1 (John 11-29 02:27Z: "When hitched to a cart the NPC probably should not run"): pulling - a jog at most, and a
+            // walk while the puller is over 60% of the game's let-go distance from the shafts, until it is back under 40%
+            if (MHR_Cart.ShaftGap(c, out float gd, out float gmax, out Vagon gv))
+            {
+                float gr = gd / gmax;
+                if (gr > 0.6f) s.CartLag = true;
+                else if (gr < 0.4f) s.CartLag = false;
+                want = Mathf.Min(want, s.CartLag ? 0 : 1);
+                // CA2: once a second on Detailed - shafts distance, pace, climb since the last line, the cart's load
+                if (CompanionsPlugin.LogDetailed && now - s.CartLogAt >= 1f)
+                {
+                    float y = c.transform.position.y;
+                    float climb = s.CartLogAt < 0f ? 0f : y - s.CartLogY;
+                    string[] gaits = { "walk", "jog", "run" };
+                    Dbg("[Cart] " + c.m_name + " pulling: " + gd.ToString("F2") + " m from the shafts (the game lets go at " + gmax.ToString("F1") + " m), pace " + gaits[Mathf.Clamp(s.Gait < 0 ? want : s.Gait, 0, 2)] + " (wants " + gaits[want] + (s.CartLag ? ", the cart lags" : "") + "), climb " + climb.ToString("F2") + " m, load " + MHR_Cart.Load(gv).ToString("F0") + " (CA1, CA2)");
+                    s.CartLogAt = now; s.CartLogY = y;
+                }
+            }
+            else
+            {
+                s.CartLag = false;
+                s.CartLogAt = -10f;
+            }
             if (s.Tag == CombatTag || c.IsSwimming()) { s.Gait = want; s.GaitAt = now; }
             else if (s.Gait < 0) { s.Gait = Mathf.Min(want, 1); s.GaitAt = now; }
             else if (want != s.Gait && now - s.GaitAt >= GaitStep) { s.Gait += want > s.Gait ? 1 : -1; s.GaitAt = now; }
