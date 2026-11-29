@@ -4072,7 +4072,9 @@ public partial class HarvestController
 	}
 
 	// CR6 M1: the same swing test, for any rock or pile (mine = is the first thing met part of it)
-	private bool OvSwingFirstIs(Attack a, Vector3 pt, Vector3 centre, Vector3? face, System.Func<Collider, bool> mine, out Vector3 hit)
+	// M1d (game: Attack.DoMeleeAttack strikes every ray's first hit): anyRay = true if ANY ray's first hit is mine (a crypt
+	// pile - no ground to dig there); false = copper's rule, the topmost ray that meets anything must be mine
+	private bool OvSwingFirstIs(Attack a, Vector3 pt, Vector3 centre, Vector3? face, System.Func<Collider, bool> mine, out Vector3 hit, bool anyRay = false)
 	{
 		hit = centre;
 		if (s_swMask < 0)
@@ -4135,6 +4137,10 @@ public partial class HarvestController
 			{
 				hit = fp;
 				return true;
+			}
+			if (anyRay)
+			{
+				continue;
 			}
 			return false;   // the first thing it meets is the ground or something else: that swing digs, or hits that
 		}

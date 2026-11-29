@@ -2765,7 +2765,10 @@ public partial class HarvestController : MonoBehaviour
 		}
 		if (CrStandActive)
 		{
-			return _crStandPart.bounds.center;   // CR6 M1: facing the part the place was tested against
+			// M1d (John 11-20: aim at the part's own rock, never its box): the nearest point of the tested part's rock
+			Vector3 cr = SafeClosestPoint(_crStandPart, base.transform.position);
+			cr.y = Mathf.Max(cr.y, base.transform.position.y + 0.1f);
+			return cr;
 		}
 		if (_targetType == "MineRock5")
 		{
