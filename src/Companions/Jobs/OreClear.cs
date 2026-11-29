@@ -4081,6 +4081,8 @@ public partial class HarvestController
 
 	private float _crLastTilt;      // P5: the up/down tilt (degrees) the last gameOrigin test used
 
+	private string _crLastBlock;    // F4: the first thing a ray met that wasn't the pile (nearest), the last gameOrigin test
+
 	private bool OvSwingFirstIs(Attack a, Vector3 pt, Vector3 centre, Vector3? face, System.Func<Collider, bool> mine, out Vector3 hit, bool anyRay = false, bool gameOrigin = false, Vector3? look = null)
 	{
 		hit = centre;
@@ -4123,8 +4125,10 @@ public partial class HarvestController
 			local = Quaternion.Inverse(yaw) * ad;
 			fwd = ad;
 		}
+		float blockAt = float.MaxValue;
 		if (gameOrigin)
 		{
+			_crLastBlock = "nothing";
 			_crLastHand = jointLocal;
 			_crLastTilt = Mathf.Asin(Mathf.Clamp(local.y, -1f, 1f)) * Mathf.Rad2Deg;
 		}
@@ -4160,6 +4164,11 @@ public partial class HarvestController
 			{
 				hit = fp;
 				return true;
+			}
+			if (gameOrigin && fd < blockAt)
+			{
+				blockAt = fd;
+				_crLastBlock = $"\"{first.name}\" ({LayerMask.LayerToName(first.gameObject.layer)}) {fd:F1} m out";
 			}
 			if (anyRay)
 			{

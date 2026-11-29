@@ -63,6 +63,90 @@ public partial class HarvestController
 		return part.bounds.center;
 	}
 
+	private readonly RaycastHit[] _crSeenHits = new RaycastHit[16];
+
+	// the pile's live parts (a cracked pile: its active pieces; a whole one: its solid colliders)
+	private List<Collider> CrParts(GameObject pile)
+	{
+		List<Collider> parts = new List<Collider>();
+		if (pile == null)
+		{
+			return parts;
+		}
+		if (pile.GetComponent<MineRock5>() != null)
+		{
+			foreach (Transform t in pile.transform)
+			{
+				Collider c = t.gameObject.activeSelf ? t.GetComponent<Collider>() : null;
+				if (c != null)
+				{
+					parts.Add(c);
+				}
+			}
+		}
+		else
+		{
+			foreach (Collider c in pile.GetComponentsInChildren<Collider>())
+			{
+				if (c != null && c.enabled && !c.isTrigger)
+				{
+					parts.Add(c);
+				}
+			}
+		}
+		return parts;
+	}
+
+	// F2 (John 11-29 01:02Z: "They just need to clear what is in front of them"): a straight line from its swing height
+	// to the part's real surface meets this pile before anything else (the swing's own layers; characters skipped)
+	private bool CrSeen(Collider part, Vector3 from, Attack a, System.Func<Collider, bool> mine)
+	{
+		if (s_swMask < 0)
+		{
+			s_swMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "piece_nonsolid", "terrain", "character", "character_net", "character_ghost", "hitbox", "character_noenv", "vehicle");
+		}
+		Vector3 o = from + Vector3.up * (a != null ? a.m_attackHeight : 1f);
+		Vector3 d = CrSurface(part, from, a) - o;
+		float len = d.magnitude;
+		if (len < 0.001f)
+		{
+			return true;
+		}
+		int n = Physics.RaycastNonAlloc(o, d / len, _crSeenHits, len + 0.05f, s_swMask, QueryTriggerInteraction.Ignore);
+		Collider first = null;
+		float fd = float.MaxValue;
+		for (int i = 0; i < n; i++)
+		{
+			RaycastHit h = _crSeenHits[i];
+			if (h.collider == null || h.distance >= fd || h.collider.GetComponentInParent<Character>() != null)
+			{
+				continue;
+			}
+			first = h.collider;
+			fd = h.distance;
+		}
+		return first == null || mine(first);
+	}
+
+	// F2: the live parts, seen ones first, each group nearest real surface first
+	private List<Collider> CrPartsInFront(GameObject pile, Vector3 me, Attack a, System.Func<Collider, bool> mine, out int seen)
+	{
+		List<Collider> parts = CrParts(pile);
+		Dictionary<Collider, float> key = new Dictionary<Collider, float>();
+		seen = 0;
+		foreach (Collider c in parts)
+		{
+			bool s = CrSeen(c, me, a, mine);
+			if (s)
+			{
+				seen++;
+			}
+			key[c] = (s ? 0f : 100000f) + Vector3.Distance(me, CrSurface(c, me, a));
+		}
+		parts.Sort((x, y) => key[x].CompareTo(key[y]));
+		return parts;
+	}
+
 	private System.Func<Collider, bool> CrMine(GameObject pile)
 	{
 		bool cracked = _targetType == "MineRock5";
@@ -120,34 +204,12 @@ public partial class HarvestController
 		_crHasFace = false;
 		_crStepping = false;
 		GameObject pile = _target;
-		bool cracked = _targetType == "MineRock5";
 		// the first thing the swing meets must be part of this pile
 		System.Func<Collider, bool> mine = CrMine(pile);
 		Attack a = FindBestTool(2)?.m_shared?.m_attack;
 		Vector3 me = base.transform.position;
-		List<Collider> parts = new List<Collider>();
-		if (cracked)
-		{
-			foreach (Transform t in _target.transform)
-			{
-				Collider c = t.gameObject.activeSelf ? t.GetComponent<Collider>() : null;
-				if (c != null)
-				{
-					parts.Add(c);
-				}
-			}
-		}
-		else
-		{
-			foreach (Collider c in _target.GetComponentsInChildren<Collider>())
-			{
-				if (c != null && c.enabled && !c.isTrigger)
-				{
-					parts.Add(c);
-				}
-			}
-		}
-		parts.Sort((x, y) => Vector3.Distance(me, x.bounds.center).CompareTo(Vector3.Distance(me, y.bounds.center)));
+		// F2: what is in front first - parts it can see, nearest real surface first (was: nearest box middle)
+		List<Collider> parts = CrPartsInFront(pile, me, a, mine, out int seenParts);
 		int tried = 0;
 		int floors = 0;      // P1: places with a floor found
 		int under = 0;       // P1: of them, the part's top under that floor
@@ -213,7 +275,7 @@ public partial class HarvestController
 					_crStandOk = true;
 					_crStandPart = part;
 					_crStand = pt;
-					if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: a place to swing at \"{_target.name}\" from: {MHR_Mover.Fmt(pt)} at part {MHR_Mover.Fmt(b.center)} ({tried} place(s) tried) (CR6)");
+					if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: a place to swing at \"{_target.name}\" from: {MHR_Mover.Fmt(pt)} at part {MHR_Mover.Fmt(b.center)} ({tried} place(s) tried; {seenParts} of {parts.Count} part(s) in sight) (CR6, F2)");
 					return;
 				}
 			}
@@ -280,8 +342,11 @@ public partial class HarvestController
 		if (!_crStepping && Vector3.Distance(me, _crStand) <= at)
 		{
 			_crStepping = true;
-			_crStep = new Vector3(rock.x, me.y, rock.z);
-			if (CompanionsPlugin.LogDetailed) Log($"Crypt: at the place {MHR_Mover.Fmt(_crStand)}, the swing doesn't connect yet - stepping on toward the rock {MHR_Mover.Fmt(rock)} (P4)");
+			// F2: toward what is in front - the nearest part of this pile it can see (none seen = the searched part)
+			List<Collider> front = CrPartsInFront(_crStandFor, me, a, CrMine(_crStandFor), out int seenNow);
+			Vector3 toward = seenNow > 0 ? CrSurface(front[0], me, a) : rock;
+			_crStep = new Vector3(toward.x, me.y, toward.z);
+			if (CompanionsPlugin.LogDetailed) Log($"Crypt: at the place {MHR_Mover.Fmt(_crStand)}, the swing doesn't connect yet - stepping on toward the rock {MHR_Mover.Fmt(toward)} ({(seenNow > 0 ? "the nearest part in sight" : "no part in sight - the searched one")}) (P4, F2)");
 		}
 		if (_crStepping)
 		{
@@ -298,10 +363,12 @@ public partial class HarvestController
 		{
 			MHR_Mover.Go(_ai, dt, _crStand, at * 0.5f, false, "Gather");
 		}
-		// M1e: every walk ends - the mover gave up, or no headway for the mover's own stuck time (8 s)
-		if (MHR_Mover.GaveUp(_ai) || MHR_Mover.NoHeadway(_ai) >= MHR_Mover.NoProgressTime)
+		// F1 (replaces M1e's no-headway check, which the mover's own unstuck step always reset first): every walk ends
+		// on the mover's own stuck rule - it gave up, or it started an unstuck step (MHR_Mover.Stuck, as the silver vein)
+		if (MHR_Mover.Stuck(_ai))
 		{
-			if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: can't get {(_crStepping ? "on to the rock from" : "to")} the place {MHR_Mover.Fmt(_crStand)} - another one (M1e)");
+			if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: can't get {(_crStepping ? "on to the rock from" : "to")} the place {MHR_Mover.Fmt(_crStand)} - another one (F1)");
+			if (CompanionsPlugin.LogDetailed) Log($"Crypt: the last swing check from {MHR_Mover.Fmt(me)} met first: {_crLastBlock ?? "nothing"} (F4)");
 			_crStandBad.Add(_crStand);
 			CrStandSearch();
 		}
@@ -313,6 +380,19 @@ public partial class HarvestController
 	// the stored point within CrTurned (not yet = one of the 2 tries, with the same 0.25 s wait)
 	private bool CrPreSwingOk(ItemDrop.ItemData tool)
 	{
+		// F3: a new search (a part broke mid-swing) cleared the facing point - straight back to the walking check
+		if (!_crHasFace)
+		{
+			if (CompanionsPlugin.LogDetailed) Log("Crypt: a new place after a part broke - back to walking up until the swing connects (F3)");
+			_crPreMiss = 0;
+			_reapproach = true;
+			_attackFaceLocked = false;
+			_moveTimer = 0f;
+			_moveLogTimer = 0f;
+			_moveTargetLocked = false;
+			_state = HarvestState.Moving;
+			return false;
+		}
 		Attack a = tool?.m_shared?.m_attack ?? FindBestTool(2)?.m_shared?.m_attack;
 		Vector3 me = base.transform.position;
 		Vector3 fwd = base.transform.forward;
@@ -336,7 +416,7 @@ public partial class HarvestController
 		}
 		_crPreMiss++;
 		_attackTimer = 0.25f;   // the existing retry wait (dodge / stagger), turning toward the part meanwhile
-		if (CompanionsPlugin.LogDetailed) Log($"Crypt: check before the swing {(turned ? "failed" : "waits - not turned yet")} at {MHR_Mover.Fmt(me)}: body {off:F0} deg off the facing point, hand point {_crLastHand.x:F2}/{_crLastHand.y:F2}/{_crLastHand.z:F2} (side/up/forward), tilt {_crLastTilt:F0} deg (P5)");
+		if (CompanionsPlugin.LogDetailed) Log($"Crypt: check before the swing {(turned ? "failed" : "waits - not turned yet")} at {MHR_Mover.Fmt(me)}: body {off:F0} deg off the facing point, hand point {_crLastHand.x:F2}/{_crLastHand.y:F2}/{_crLastHand.z:F2} (side/up/forward), tilt {_crLastTilt:F0} deg; met first: {_crLastBlock ?? "nothing"} (P5, F4)");
 		if (_crPreMiss >= 2)
 		{
 			if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: from {MHR_Mover.Fmt(me)} no ray of the swing would meet the pile (2 tries) - another place (M1d)");
