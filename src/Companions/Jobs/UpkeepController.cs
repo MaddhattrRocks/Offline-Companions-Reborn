@@ -637,6 +637,14 @@ public partial class UpkeepController : MonoBehaviour
 			}
 			return;
 		}
+		// RW1 (John 11-29 02:29Z: "Dont have NPC try to fix something if they have to stand in the water to reach it"; 02:32Z:
+		// wading is fine, only swimming): the game hides a swimmer's hands (Humanoid.cs:383, :1069) and gives no stamina back
+		// while swimming (Player.cs:2106), so a player can't repair from there - left until the next load
+		if (_character.IsSwimming() && !_character.IsOnGround())
+		{
+			Skip(_piece, float.PositiveInfinity, "Would have to swim to repair " + PieceName(_piece) + " - leaving it until the next load (RW1)");
+			return;
+		}
 		_ai.StopMoving();
 		MHR_Mover.Release(_ai);
 		if (!_humanoid.IsItemEquiped(hammer))
