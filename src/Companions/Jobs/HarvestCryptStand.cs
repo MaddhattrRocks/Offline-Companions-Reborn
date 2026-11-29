@@ -27,6 +27,12 @@ public partial class HarvestController
 
 	private readonly List<Vector3> _crStandBad = new List<Vector3>();
 
+	private const float CrStandOn = 0.25f;       // M1c: "on the spot" - the existing same-place distance (OreClear tried places)
+
+	private bool _crStandTight;                  // M1c: walk back and arrive within CrStandOn this time
+
+	private int _crPreMiss;                      // M1c: pre-swing tests failed while on the spot
+
 	// M1b (John 11-29 00:10Z): every crypt pile - a cracked one (MineRock5) and a whole one / body pile (Destructible)
 	private bool CrStandTarget => _target != null && (_targetType == "MineRock5" || _targetType == "Destructible") && InDungeonAt(_target.transform.position);
 
@@ -67,6 +73,8 @@ public partial class HarvestController
 
 	private void CrStandSearch()
 	{
+		_crStandTight = false;
+		_crPreMiss = 0;
 		_crStandFor = _target;
 		_crStandOk = false;
 		_crStandPart = null;
@@ -169,12 +177,13 @@ public partial class HarvestController
 			ResetToIdle();
 			return true;
 		}
-		if (Vector3.Distance(base.transform.position, _crStand) <= CrStandAt)
+		float at = _crStandTight ? CrStandOn : CrStandAt;
+		if (Vector3.Distance(base.transform.position, _crStand) <= at)
 		{
 			EnterAttacking();
 			return true;
 		}
-		MHR_Mover.Go(_ai, dt, _crStand, CrStandAt * 0.5f, false, "Gather");
+		MHR_Mover.Go(_ai, dt, _crStand, at * 0.5f, false, "Gather");
 		if (MHR_Mover.GaveUp(_ai))
 		{
 			if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: can't get to the place {MHR_Mover.Fmt(_crStand)} - another one (CR6)");
@@ -182,5 +191,46 @@ public partial class HarvestController
 			CrStandSearch();
 		}
 		return true;
+	}
+
+	// M1c: is the first thing the swing meets, from where it stands facing the way it faces, this pile?
+	private bool CrPreSwingOk(ItemDrop.ItemData tool)
+	{
+		Attack a = tool?.m_shared?.m_attack ?? FindBestTool(2)?.m_shared?.m_attack;
+		Vector3 me = base.transform.position;
+		GameObject pile = _crStandFor;
+		bool cracked = _targetType == "MineRock5";
+		System.Func<Collider, bool> mine = c => c != null && (cracked ? (Component)c.GetComponentInParent<MineRock5>() : c.GetComponentInParent<Destructible>()) is Component k && k.gameObject == pile;
+		if (OvSwingFirstIs(a, me, _crStandPart.bounds.center, me + base.transform.forward, mine, out _))
+		{
+			_crPreMiss = 0;
+			return true;
+		}
+		if (Vector3.Distance(me, _crStand) > CrStandOn)
+		{
+			if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: from {MHR_Mover.Fmt(me)} the swing wouldn't meet the pile first - onto the place {MHR_Mover.Fmt(_crStand)} (M1c)");
+			_crStandTight = true;
+			_reapproach = true;
+			_attackFaceLocked = false;
+			_moveTimer = 0f;
+			_moveLogTimer = 0f;
+			_moveTargetLocked = false;
+			_state = HarvestState.Moving;
+			return false;
+		}
+		_crPreMiss++;
+		_attackTimer = 0.25f;   // the existing retry wait (dodge / stagger), turning toward the part meanwhile
+		if (_crPreMiss >= 2)
+		{
+			if (CompanionsPlugin.LogNormal) LogInfo($"Crypt: on the place {MHR_Mover.Fmt(_crStand)} the swing still wouldn't meet the pile first - another place (M1c)");
+			CrStandFailed();
+			_reapproach = true;
+			_attackFaceLocked = false;
+			_moveTimer = 0f;
+			_moveLogTimer = 0f;
+			_moveTargetLocked = false;
+			_state = HarvestState.Moving;
+		}
+		return false;
 	}
 }

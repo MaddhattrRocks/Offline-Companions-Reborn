@@ -1832,6 +1832,13 @@ public partial class HarvestController : MonoBehaviour
 				return 0;
 			}
 		}
+		// CR6 M1c (John 11-29 00:18Z): a crypt pile - the swing test right before the swing, from where it stands and the
+		// way its body faces (the game swings along its forward, Attack.GetMeleeAttackDir); no swing if it fails
+		if (CrStandActive && !CrPreSwingOk(rightItem))
+		{
+			_chopChain = false;
+			return 0;
+		}
 		bool flag9 = _humanoid != null && _humanoid.StartAttack(null, flag8);
 		_totalAttempts++;
 		_chopChain = flag9 && !flag8;
