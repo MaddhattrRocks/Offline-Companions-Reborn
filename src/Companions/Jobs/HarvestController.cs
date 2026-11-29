@@ -226,7 +226,8 @@ public partial class HarvestController : MonoBehaviour
 
 	// 1.5.98: getting out of its trench before leaving a vein (OreVein.cs C6) is the job at work too, so Follow and the
 	// other jobs don't steer at the same time - also after a job change, which it finishes before letting go
-	public bool IsActive => _state != HarvestState.Idle || _goingBack || _ovOut;
+	// L1 (John 11-29 01:56Z): a crypt loot it holds counts too - the follow code steered it back to you mid-walk
+	public bool IsActive => _state != HarvestState.Idle || _goingBack || _ovOut || _crLootClaim != 0;
 
 	// 1.4.121: with Follow off it works an area, like Hunt (user): around home when the job starts near home, otherwise
 	// around where it was started, whether or not you're nearby. With nothing left it walks back to the middle.
@@ -657,7 +658,8 @@ public partial class HarvestController : MonoBehaviour
 	internal void MHR_NotifyIfIdle()
 	{
 		// 1.5.97 (test review A4): not while it gets out of its trench - the pickaxe stays in hand
-		if (_state == HarvestState.Idle && !_ovOut)
+		// L2 (John 11-29 01:56Z): not while it loots - each item it takes changes the bag
+		if (_state == HarvestState.Idle && !_ovOut && _crLootClaim == 0)
 		{
 			NotifyActionModeChanged();
 		}
