@@ -159,7 +159,7 @@ When a companion's job runs out of work and it isn't following you, it idles nea
 - do small chores nearby: repair a piece, top up a fire, collect honey, put away what it's carrying
 - sit down on a chair or bench (or the ground) for a while
 - wander over to check on a station or chest
-- go over to you or another companion and chat
+- go over to another companion and chat
 
 Now and then it tells you why it's idle ("Waiting for the crops to grow."). It gets straight back to work the moment the job has something to do. It also stops idling for a fight, an order, bedtime, or you opening its menu.
 

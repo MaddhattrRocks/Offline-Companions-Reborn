@@ -106,11 +106,12 @@ public partial class HarvestController
 		if (!_dgLoggedFull)
 		{
 			_dgLoggedFull = true;
-			if (CompanionsPlugin.LogNormal) LogInfo("Full and no chest nearby - stopping mining and following you with the ore");
+			// E (John 2026-11-30): it follows you with the ore only with Follow on - with Follow off it stays put
+			if (CompanionsPlugin.LogNormal) LogInfo(Following ? "Full and no chest nearby - stopping mining and following you with the ore" : "Full and no chest nearby - stopping mining");
 			if (_state != HarvestState.Idle) ResetToIdle();
 			RestoreLoadout();
 			GameObject owner = MHR_Owner.Go(this);
-			if (owner != null) _ai.SetFollowTarget(owner);
+			if (owner != null && Following) _ai.SetFollowTarget(owner);
 		}
 		DungeonStuckDrop();
 		return true;

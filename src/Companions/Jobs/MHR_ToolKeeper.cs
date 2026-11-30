@@ -206,7 +206,8 @@ namespace Companions
                 if (nearHome) { st.WaitHome = false; if (CompanionsPlugin.LogDetailed) LogDebug("Back near home - sorting out the missing tool"); cs.ApplyFollowMode(mode, true); }
                 else
                 {
-                    if (now >= st.NextFollowFix && MHR_Owner.Of(cs) != null && ai.GetFollowTarget() != MHR_Owner.Go(cs))
+                    // Q-D2 (John 2026-11-30): only with Follow on - with Follow off it stays where it is
+                    if (now >= st.NextFollowFix && cs.GetFollow() && MHR_Owner.Of(cs) != null && ai.GetFollowTarget() != MHR_Owner.Go(cs))
                     { st.NextFollowFix = now + 2f; ai.SetFollowTarget(MHR_Owner.Go(cs)); }
                     if (NeedsKind(mode, st.WaitKind) && BestInInventory(inv, st.WaitKind, null) == null)
                     {
@@ -290,9 +291,10 @@ namespace Companions
                 {
                     // too far to go home for it: say so, stop the job for now and follow
                     st.WaitHome = true; st.WaitKind = kind; st.WaitBroken = broken != null;
-                    if (CompanionsPlugin.LogNormal) Log((broken != null ? "\"" + broken.m_shared.m_name + "\" broke" : "Needs " + KindName(kind)) + " and home is too far - following until we're back");
+                    if (CompanionsPlugin.LogNormal) Log((broken != null ? "\"" + broken.m_shared.m_name + "\" broke" : "Needs " + KindName(kind)) + " and home is too far - " + (cs.GetFollow() ? "following until we're back" : "staying here until we're back (Follow is off)"));
                     if (now >= st.NextWaitSpeak) { st.NextWaitSpeak = now + 120f; if (broken != null) SpeakBroke(cs, kind, 120f); else Speak(cs, kind); }
-                    if (MHR_Owner.Of(cs) != null) ai.SetFollowTarget(MHR_Owner.Go(cs));
+                    // Q-D2: only with Follow on
+                    if (cs.GetFollow() && MHR_Owner.Of(cs) != null) ai.SetFollowTarget(MHR_Owner.Go(cs));
                     return;
                 }
                 // near home: repair a broken one first
@@ -310,9 +312,10 @@ namespace Companions
                     if (broken != null)
                     {
                         // 1.4.74: broken, can't be repaired here and no spare: say so and keep following
-                        if (CompanionsPlugin.LogNormal) Log("\"" + broken.m_shared.m_name + "\" is broken and there's no other in the chests - following you");
+                        if (CompanionsPlugin.LogNormal) Log("\"" + broken.m_shared.m_name + "\" is broken and there's no other in the chests - " + (cs.GetFollow() ? "following you" : "staying here"));
                         if (now >= st.NextSpeak) { SpeakBroke(cs, kind); st.NextSpeak = now + 120f; }
-                        if (MHR_Owner.Of(cs) != null && ai.GetFollowTarget() == null) ai.SetFollowTarget(MHR_Owner.Go(cs));
+                        // D (John 2026-11-30): only with Follow on - with Follow off it stays where it is
+                        if (cs.GetFollow() && MHR_Owner.Of(cs) != null && ai.GetFollowTarget() == null) ai.SetFollowTarget(MHR_Owner.Go(cs));
                         continue;
                     }
                     if (CompanionsPlugin.LogNormal) Log("Needs " + KindName(kind) + " for this job and couldn't find one in nearby chests");

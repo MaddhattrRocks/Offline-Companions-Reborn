@@ -969,7 +969,7 @@ While idle, sit down for a while - on a free chair or bench nearby, else on the 
 While idle, stroll about nearby and look over stations and chests.
 
 **Socialize** — Default: On  
-While idle, go over to you or another companion nearby and chat now and then.
+While idle, go over to another companion nearby and chat now and then.
 
 **SpeechInterval** — Default: 300 · Range: 0 – 3600  
 At most every this many seconds it says why it's idle (and chats while socializing about half as often). 0 = never.

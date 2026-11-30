@@ -457,17 +457,14 @@ public class IdleController : MonoBehaviour
 		}
 	}
 
-	// ---- socializing: over to you or another companion nearby, a word now and then ----
+	// ---- socializing: over to another companion nearby (never the player), a word now and then ----
 
 	private Character FindBuddy()
 	{
 		Vector3 me = base.transform.position;
 		float reach = Radius * 2f;
-		Player p = MHR_Owner.Of(this);
-		if (p != null && !p.IsDead() && Vector3.Distance(me, p.transform.position) <= reach && Mathf.Abs(p.transform.position.y - me.y) < 3f)
-		{
-			return p;
-		}
+		// A (John 2026-11-30, player report: "When I am back at the base ... they continually follow me around ... preventing
+		// placements"): never the player - socializing walked it to 2 m from you and kept after you as you moved
 		IReadOnlyList<CompanionSetup> all = CompanionSetup.AllCompanions;
 		if (all != null)
 		{
