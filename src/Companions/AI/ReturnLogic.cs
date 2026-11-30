@@ -510,6 +510,18 @@ internal static class ReturnLogic
 				if (flag)
 				{
 					num2++;
+					// F: one still tagging along with another player but with Follow off goes back to its own setting
+					// (Trigger below leaves Follow-off companions alone, so it kept following that player)
+					int pid = component.GetInstanceID();
+					object pf = _partyFollowActive[pid];
+					CompanionSetup csBack = component as CompanionSetup;
+					if (pf != null && (bool)pf && csBack != null && !csBack.GetFollow())
+					{
+						_partyFollowActive[pid] = false;
+						ZDO zPf = csBack.GetComponent<ZNetView>()?.GetZDO();
+						csBack.ApplyFollowMode(zPf != null ? zPf.GetInt(CompanionSetup.ActionModeHash) : 0, true);
+						if (CompanionsPlugin.LogDetailed) Log("[Return] \"" + component.name + "\" - you're back and its Follow is off: stopped tagging along with the other player");
+					}
 					Trigger(component, gameObject);
 				}
 			}
@@ -534,6 +546,12 @@ internal static class ReturnLogic
 		{
 			object obj = _partyFollowActive[id];
 			if (obj != null && (bool)obj)
+			{
+				return;
+			}
+			// F (John 2026-11-30): only a companion with Follow on tags along with another player while you're dead
+			CompanionSetup csParty = setupComp as CompanionSetup;
+			if (csParty != null && !csParty.GetFollow())
 			{
 				return;
 			}

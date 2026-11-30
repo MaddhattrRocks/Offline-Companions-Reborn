@@ -292,7 +292,7 @@ If a companion has had nothing to do for 10 seconds and isn't following you, it 
 - **do a small chore nearby:** repair a piece, top up a fire, collect honey, put away what it's carrying
 - **sit down** on a free chair or bench (or the ground) for a while
 - **wander** over to a station or chest to check on it
-- **chat:** go over to you or another companion and talk
+- **chat:** go over to another companion and talk
 
 Now and then (at most every 5 minutes) it tells you why it's idle, for example "Nothing to cook right now." or "Waiting for the crops to grow."
 

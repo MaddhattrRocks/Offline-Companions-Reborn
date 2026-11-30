@@ -908,7 +908,7 @@ internal static class ModConfig
 		IdleChoreRadius = Bind(cfg, "Idle", "ChoreRadius", 15f, "How far (meters) it looks for idle chores.", new AcceptableValueRange<float>(2f, 60f));
 		IdleSit = Bind(cfg, "Idle", "Sit", true, "While idle, sit down for a while - on a free chair or bench nearby, else on the ground.");
 		IdleWander = Bind(cfg, "Idle", "Wander", true, "While idle, stroll about nearby and look over stations and chests.");
-		IdleSocialize = Bind(cfg, "Idle", "Socialize", true, "While idle, go over to you or another companion nearby and chat now and then.");
+		IdleSocialize = Bind(cfg, "Idle", "Socialize", true, "While idle, go over to another companion nearby and chat now and then.");
 		IdleSpeechInterval = Bind(cfg, "Idle", "SpeechInterval", 300f, "At most every this many seconds it says why it's idle (and chats while socializing about half as often). 0 = never.", new AcceptableValueRange<float>(0f, 3600f));
 		// [Speech]
 		// 1.5.41: speech overhaul - far less chatter by default (user: "The NPC is way to chatty for my likes currently")
